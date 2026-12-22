@@ -1,0 +1,32 @@
+name: PitchIQ Continuous Football Data Sync
+
+on:
+  schedule:
+    # Runs automatically every 6 hours to pull new PL, La Liga, and UCL results
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-data:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Fetch latest results & update PitchIQ datasets
+        run: python scripts/auto_update_data.py
+
+      - name: Commit & push updated datasets (triggers Netlify auto-deploy)
+        run: |
+          git config user.name "PitchIQ Auto-Sync Bot"
+          git config user.email "bot@pitchiq.local"
+          git add js/data.js js/fotmob-data.js
+          git diff --cached --quiet || (git commit -m "chore: auto-sync latest 2026-27 match data" && git push)
