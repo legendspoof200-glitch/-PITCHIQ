@@ -1,23 +1,23 @@
-# PitchIQ Version 6 — Smarter Adaptive Predictor & Autonomous Continuous Updater
+# PitchIQ Version 8 — Clean Broadcast UI & Complete 15-Feature Analytics Suite
 
-Complete static website grounded as of **22 December 2026** with **66 verified clubs**, **464 upcoming fixtures**, **87 verified completed matches**, **61 profiled 2026–27 players**, **Intelligence Engine v2**, **Thermal Pitch Heatmaps**, and **full autonomous GitHub Actions syncing**.
+Complete static football analytics & match prediction website grounded as of **22 December 2026** with **66 verified clubs**, **464 remaining upcoming fixtures**, **87 verified completed matches**, **61 profiled 2026–27 players**, **Intelligence Engine v3 (3-Model Self-Calibrating Ensemble)**, **all 15 Version 7 + Version 8 features**, a **redesigned clean UI**, and **autonomous 6-hour GitHub Actions syncing**.
 
-## What Is New in Version 6
+## Version 8 Additions (8 New Features + Clean UI Overhaul)
 
-1. **Backward + Forward Schedule Sync (`scripts/auto_update_data.py` & `js/live-sync.js`)**
-   - Scans **14 days backward** for finished scores and **60 days forward** for newly scheduled fixtures, including **UEFA Champions League Knockout Play-offs (draw 29 January 2027)**, **Round of 16 (draw 26 February 2027)**, **Quarter-finals**, **Semi-finals**, and the **Final (5 June 2027, Madrid)**.
-   - Converts kickoff times automatically to Indian Standard Time (`UTC+5:30`) and keeps rescheduled matches updated in place.
-   - Filters knockout rounds (`round <= 8`) out of the 36-team Champions League League Phase Table Simulator and auto-simulate button.
-2. **Deep Match Details, Goalscorers, Starting Eleven Lineups & Player Tallies**
-   - Fetches ESPN's public match summary endpoint (`/summary?event={id}`) for boxscore stats, chronological goalscorers, yellow/red cards, real starting eleven formations, and ratings.
-   - Updates cumulative player season totals inside `js/fotmob-data.js` without double-counting (`syncedEventIds`) and auto-profiles new goalscorers/assisters with tactical zone heatmaps.
-3. **Off-Season 60-Day GitHub Keepalive (`data-heartbeat.json`)**
-   - Refreshes `data-heartbeat.json` once every **35 quiet days** during summer off-seasons so GitHub does not pause the scheduled 6-hour workflow.
-4. **Intelligence Engine v2 (`js/engine.js`)**
-   - Recency-weighted, opponent-adjusted club strength using `0.65 * Expected Goals + 0.35 * goals` with exponential time decay and Empirical Bayes shrinkage.
-   - Club-specific home-fortress advantage, capped Head-to-Head psychological factor, competition-specific Dixon-Coles correlation (`rho`), knockout **Chance to Advance** estimates, **"Why This Pick?"** factor breakdown tab, and a live **Walk-Forward Backtest & Calibration** dashboard.
-   - Network-First Service Worker bumped to `pitchiq-v6`.
+1. **Multi-Match Live Comparator Desk** — Click `+ Compare` on up to 3 fixture cards to compare 1X2 bars, Expected Goals, Over 2.5, BTTS, Elo Gap, Fatigue Risk, Model Consensus, and lock picks directly to your Accumulator Slip.
+2. **Fixture Congestion & Fatigue Index** — Scans upcoming schedules for games in the next 7 / 14 / 30 days, shortest turnaround gap, away travel load, and a `0–100` Fatigue Risk score with card-level **Fatigue Alert** badges.
+3. **Title Race, Top 4 & Relegation Run-In Tracker** (`Tables` -> `Race & Magic No.`) — Multi-club points pace trajectory chart, magic-number PPG required calculator, and direct **Six-Pointer Clashes Ahead**.
+4. **Goal-Timing Windows & Late-Drama Profile** (`Clubs` -> `Club Deep Dive`) — Dual scored versus conceded histogram across six 15-minute windows, Late Drama share (`76'+`), Half-Time lead hold rate, and points recovered when trailing.
+5. **Interactive Passing Network & Tactical Chemistry Map** (`Past` -> `Lineups & Ratings` -> `Passing Network`) — Node-and-lane SVG showing player rating centrality, weighted passing links, average block height, tactical width, and build-up flank bias.
+6. **Smart Alerts Bell & Matchday Digest Exporter** (Header Bell Icon) — Live computed consensus picks, upset alerts, congestion warnings, and pending pick notices, plus one-click **Copy Digest** for WhatsApp or Discord.
+7. **66-Club Power Rankings & Streak Explorer** (`Clubs` -> `66-Club Power Rankings`) — Composite Power Score blending Elo, Expected Goals difference, recent form, possession, pressing, and fatigue with quick style filters.
+8. **Clean Workspace Personalizer, 5 Themes, Toast System & Keyboard Shortcuts** — Sleek Settings popover (`Obsidian Dark`, `Midnight OLED`, `Slate Studio`, `Pitch Emerald`, `Daylight Clean`), 4 Accent Colors, Comfortable/Compact Density, Date-Grouped Fixture Headers, Mobile Bottom Navigation Bar, Toast alerts, and shortcuts (`1`–`7` tabs, `J`/`K` fixtures, `Ctrl+K` search, `?` cheat sheet).
 
-## Upload to GitHub Pages (or Cloudflare Pages / Netlify)
-
-Upload the contents **inside** `pitchiq-website` directly to the top level of your repository (and update `.github/workflows/daily-data-sync.yml` manually in GitHub because browsers skip dot-folders during drag-and-drop uploads).
+## Includes All 7 Version 7 Features
+- Interactive UEFA Champions League Knockout Bracket & Trophy Odds
+- Expected Points Justice Table & 66-Club Tactical Style Matrix
+- Prediction Versus Reality Walk-Forward Audit Log & Re-Tune Engine
+- Favorites, Live Next-Match Countdown & Calendar Export (`.ics`)
+- Competition Awards Podiums & Auto-Picked 4-3-3 Best Eleven
+- Full Matchweek Value Scanner & Auto-Graded Pick Journal
+- One-Click Shareable 1080×1350 Broadcast PNG Cards & Real Head-to-Head Meetings

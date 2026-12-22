@@ -379,6 +379,8 @@
     }
 
     if (window.PitchIQEngine && window.PitchIQEngine.invalidateCache) window.PitchIQEngine.invalidateCache();
+    if (window.PitchIQV7 && window.PitchIQV7.autoGradeJournal) window.PitchIQV7.autoGradeJournal();
+    if (window.PitchIQV8) { window.PitchIQV8.invalidateFatigue(); window.PitchIQV8.renderAlertsPopover(); }
     return true;
   }
 
@@ -397,6 +399,8 @@
 
   function refreshActiveUI() {
     if (window.PitchIQEngine && window.PitchIQEngine.invalidateCache) window.PitchIQEngine.invalidateCache();
+    if (window.PitchIQV7 && window.PitchIQV7.autoGradeJournal) window.PitchIQV7.autoGradeJournal();
+    if (window.PitchIQV8) { window.PitchIQV8.invalidateFatigue(); window.PitchIQV8.renderAlertsPopover(); }
     updateStatusBanner();
     var hashView = window.location.hash.replace(/^#\/?/, "") || "matches";
     if (window.PitchIQShared && window.PitchIQShared.setView) window.PitchIQShared.setView(hashView, false);
@@ -625,6 +629,8 @@
     feedState.customMatches.forEach(function (m) { ingestMatch(m, true); });
     feedState.customPlayers.forEach(ingestPlayer);
     if (window.PitchIQEngine && window.PitchIQEngine.invalidateCache) window.PitchIQEngine.invalidateCache();
+    if (window.PitchIQV7 && window.PitchIQV7.autoGradeJournal) window.PitchIQV7.autoGradeJournal();
+    if (window.PitchIQV8) { window.PitchIQV8.invalidateFatigue(); window.PitchIQV8.renderAlertsPopover(); }
 
     document.querySelectorAll("[data-sync-tab]").forEach(function (b) {
       b.addEventListener("click", function () { switchModalTab(b.getAttribute("data-sync-tab")); });

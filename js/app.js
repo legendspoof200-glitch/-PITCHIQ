@@ -31,6 +31,7 @@
     overrides: saved.overrides || {},
     slip: saved.slip || [],
     slipStake: saved.slipStake || 500,
+    drawerTab: "slip",
     simComp: "PL",
     simMode: "analytical",
     simRuns: 500,
@@ -134,6 +135,7 @@
     else if (view === "clubs") renderClubsView();
     else if (view === "value") renderValueView();
     else if (view === "h2h") renderH2HView();
+    if (window.PitchIQV8 && window.PitchIQV8.syncMobileNav) window.PitchIQV8.syncMobileNav(view);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -143,6 +145,20 @@
     shieldSVG: shieldSVG,
     compBadge: compBadge,
     setView: setView,
+    openClub: function (code) { state.selectedClub = code; if (window.PitchIQV8) window.PitchIQV8.setClubSubTab("profile"); setView("clubs"); },
+    selectFixture: function (fxId) { state.selectedFixtureId = fxId; setView("matches"); },
+    addSlipPick: function (fixtureId, marketKey, label, prob) { toggleSlipPick(fixtureId, marketKey, label, prob); },
+    stepFixture: function (dir) {
+      var list = getFilteredFixtures();
+      if (!list.length) return;
+      var cur = list.findIndex(function (f) { return f.id === state.selectedFixtureId; });
+      var nextIdx = cur < 0 ? 0 : Math.max(0, Math.min(list.length - 1, cur + dir));
+      state.selectedFixtureId = list[nextIdx].id;
+      var targetPage = Math.floor(nextIdx / state.pageSize) + 1;
+      if (state.page !== targetPage) state.page = targetPage;
+      renderMatchesList();
+      renderInspector();
+    }
   };
 
   function syncTheme() {
@@ -188,6 +204,31 @@
     var foot = document.getElementById("drawer-foot");
     if (!body || !foot) return;
 
+    document.querySelectorAll("[data-drawer-tab]").forEach(function (t) {
+      t.classList.toggle("active", t.getAttribute("data-drawer-tab") === state.drawerTab);
+    });
+
+    if (state.drawerTab === "journal" && window.PitchIQV7) {
+      var js = window.PitchIQV7.getJournalSummary();
+      body.innerHTML =
+        '<div class="stat-grid" style="margin-bottom:10px;">' +
+          '<div class="stat-box"><span>Settled Picks</span><strong>' + js.won + ' / ' + js.settled + '</strong></div>' +
+          '<div class="stat-box"><span>Virtual ROI</span><strong style="color:' + (js.roi >= 0 ? 'var(--win)' : 'var(--loss)') + ';">' + (js.roi >= 0 ? '+' : '') + js.roi.toFixed(1) + '%</strong></div>' +
+        '</div>' +
+        (js.entries.length ? js.entries.map(function (en) {
+          var badge = en.status === "won" ? '<span class="tag tag-override">Won</span>' : (en.status === "lost" ? '<span class="tag tag-neutral">Lost</span>' : '<span class="tag tag-prov">Pending</span>');
+          return '<div class="slip-item" style="flex-direction:column;align-items:stretch;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;"><strong>' + en.legs.length + '-Leg Pick &bull; &#8377;' + en.stake.toFixed(0) + '</strong>' + badge + '</div>' +
+            '<div style="font-size:10.5px;color:var(--text-muted);margin-top:2px;">' + esc(en.createdAt) + ' &bull; Fair Odds ' + en.fairOdds.toFixed(2) + (en.status === 'won' ? (' &bull; Payout &#8377;' + en.payout.toFixed(0)) : '') + '</div>' +
+            '<div style="font-size:11px;margin-top:4px;">' + en.legs.map(function (l) { return '<div>&bull; ' + esc(l.label) + (l.score ? (' (' + esc(l.score) + ')') : '') + '</div>'; }).join("") + '</div>' +
+          '</div>';
+        }).join("") : '<div style="color:var(--text-muted);text-align:center;padding:24px 10px;">No logged paper picks yet. Build a slip and click <strong>Log to Journal</strong> to auto-grade results when matches finish.</div>');
+      foot.innerHTML = '<button id="clear-jrn-btn" class="btn-ghost" style="width:100%;color:var(--loss);">Clear Journal History</button>';
+      var cj = document.getElementById("clear-jrn-btn");
+      if (cj) cj.addEventListener("click", function () { window.PitchIQV7.clearJournal(); renderSlipDrawer(); });
+      return;
+    }
+
     if (!state.slip.length) {
       body.innerHTML = '<div style="color:var(--text-muted);text-align:center;padding:30px 10px;">Your accumulator slip is empty.<br><br>Click any <strong>1X2</strong> box in the match inspector or generate a <strong>Safe Treble</strong> in the Value Edge tab.</div>';
       foot.innerHTML = "";
@@ -219,9 +260,10 @@
         '<input id="slip-stake-inp" class="input" type="number" min="10" step="50" value="' + esc(state.slipStake) + '">' +
       '</div>' +
       '<div style="display:flex;justify-content:space-between;font-size:13.5px;margin-bottom:10px;"><span>Model Fair Return</span><strong style="color:var(--win);">&#8377;' + potential.toFixed(0) + '</strong></div>' +
-      '<div style="display:flex;gap:8px;">' +
-        '<button id="clear-slip-btn" class="btn-ghost" style="flex:1;">Clear Slip</button>' +
-        '<button id="close-slip-foot" class="btn-primary" style="flex:1;">Done</button>' +
+      '<div style="display:flex;gap:6px;">' +
+        '<button id="clear-slip-btn" class="btn-ghost" style="flex:1;">Clear</button>' +
+        '<button id="log-slip-btn" class="btn-win" style="flex:1.2;">Log to Journal</button>' +
+        '<button id="close-slip-foot" class="btn-primary" style="flex:0.8;">Done</button>' +
       '</div>';
 
     body.querySelectorAll("[data-remove-slip]").forEach(function (b) {
@@ -244,6 +286,14 @@
     var clr = document.getElementById("clear-slip-btn");
     if (clr) clr.addEventListener("click", function () {
       state.slip = []; persist(); updateSlipBadge(); renderSlipDrawer();
+    });
+    var lg = document.getElementById("log-slip-btn");
+    if (lg) lg.addEventListener("click", function () {
+      if (window.PitchIQV7) {
+        window.PitchIQV7.logSlipToJournal(state.slip, state.slipStake);
+        state.slip = []; state.drawerTab = "journal";
+        persist(); updateSlipBadge(); renderSlipDrawer();
+      }
     });
     var dn = document.getElementById("close-slip-foot");
     if (dn) dn.addEventListener("click", closeDrawer);
@@ -334,6 +384,7 @@
         if (state.signal === "BTTS" && p.btts < 0.56) return false;
         if (state.signal === "OVER25" && p.overs.o25 < 0.60) return false;
         if (state.signal === "UPSET" && !p.isUpsetAlert) return false;
+        if (state.signal === "FAV" && window.PitchIQV7 && !window.PitchIQV7.isClubFav(fx.home) && !window.PitchIQV7.isClubFav(fx.away)) return false;
       }
       return true;
     });
@@ -396,6 +447,7 @@
       return;
     }
 
+    var lastDateHdr = "";
     listEl.innerHTML = slice.map(function (fx) {
       var h = DATA.clubs[fx.home], a = DATA.clubs[fx.away];
       var mods = state.matchMods[fx.id] || {};
@@ -415,7 +467,17 @@
       var centerLabel = ov ? (ov.h + " - " + ov.a) : pred.topScore.label;
       var selCls = fx.id === state.selectedFixtureId ? " selected" : "";
 
-      return '<div class="fx-card' + selCls + '" data-fx-id="' + esc(fx.id) + '">' +
+      var dateHdrHtml = "";
+      if (ko.dateLabel !== lastDateHdr) {
+        lastDateHdr = ko.dateLabel;
+        dateHdrHtml = '<div class="fx-date-hdr">' + esc(ko.dateLabel) + '</div>';
+      }
+      var fatH = (window.PitchIQV8 && window.PitchIQV8.computeClubFatigue) ? window.PitchIQV8.computeClubFatigue(fx.home, fx.date) : null;
+      var fatA = (window.PitchIQV8 && window.PitchIQV8.computeClubFatigue) ? window.PitchIQV8.computeClubFatigue(fx.away, fx.date) : null;
+      var hasFatigue = (fatH && fatH.level === "Red") || (fatA && fatA.level === "Red");
+      var inCmp = window.PitchIQV8 && window.PitchIQV8.isInCompare && window.PitchIQV8.isInCompare(fx.id);
+
+      return dateHdrHtml + '<div class="fx-card' + selCls + '" data-fx-id="' + esc(fx.id) + '">' +
         '<div class="fx-meta">' +
           '<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">' +
             compBadge(fx.comp) +
@@ -424,6 +486,7 @@
             (fx.provisional ? '<span class="tag tag-prov">Provisional</span>' : '') +
             (fx.neutral ? '<span class="tag tag-neutral">Neutral</span>' : '') +
             (ov ? '<span class="tag tag-override">Custom Result</span>' : '') +
+            (hasFatigue ? '<span class="tag tag-fatigue" title="Red-Zone fixture congestion">Fatigue Alert</span>' : '') +
           '</div>' +
           '<span>' + esc(ko.dateLabel) + ' &bull; ' + esc(ko.timeLabel) + '</span>' +
         '</div>' +
@@ -443,12 +506,21 @@
           '<span>A ' + pct(pred.pAway, 0) + ' (' + ENG.formatOdds(pred.pAway, state.oddsFmt) + ')</span>' +
         '</div>' +
         '<div class="fx-foot">' +
-          '<span>' + esc(fx.venue) + '</span>' +
-          '<span>Both Score ' + pct(pred.btts, 0) + ' &bull; Over 2.5: ' + pct(pred.overs.o25, 0) + '</span>' +
+          '<span>' + esc(fx.venue) + ' &bull; BTTS ' + pct(pred.btts, 0) + ' &bull; O2.5 ' + pct(pred.overs.o25, 0) + '</span>' +
+          '<button class="mini-btn' + (inCmp ? ' active' : '') + '" data-cmp-toggle="' + esc(fx.id) + '">' + (inCmp ? 'Comparing' : '+ Compare') + '</button>' +
         '</div>' +
       '</div>';
     }).join("");
 
+    listEl.querySelectorAll("[data-cmp-toggle]").forEach(function (btn) {
+      btn.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        if (window.PitchIQV8) {
+          window.PitchIQV8.toggleCompare(btn.getAttribute("data-cmp-toggle"));
+          renderMatchesList();
+        }
+      });
+    });
     listEl.querySelectorAll("[data-fx-id]").forEach(function (el) {
       el.addEventListener("click", function () {
         state.selectedFixtureId = el.getAttribute("data-fx-id");
@@ -586,7 +658,8 @@
           '</div>'
         : '';
       tabHtml = advBlock +
-        '<div style="font-size:11.5px;color:var(--text-muted);margin-bottom:8px;">Adaptive model breakdown (Dixon-Coles &rho; = ' + pred.rho.toFixed(2) + ' &bull; recency sample: ' + pred.sampleDepth.home + ' vs ' + pred.sampleDepth.away + ' recent matches):</div>' +
+        (pred.ensemble ? ('<div class="stat-grid" style="margin-bottom:10px;"><div class="stat-box"><span>Dixon-Coles Model</span><strong>' + pct(pred.ensemble.dc.home,0) + ' / ' + pct(pred.ensemble.dc.draw,0) + ' / ' + pct(pred.ensemble.dc.away,0) + '</strong></div><div class="stat-box"><span>Elo-Logistic Model</span><strong>' + pct(pred.ensemble.elo.home,0) + ' / ' + pct(pred.ensemble.elo.draw,0) + ' / ' + pct(pred.ensemble.elo.away,0) + '</strong></div></div>') : '') +
+        '<div style="font-size:11.5px;color:var(--text-muted);margin-bottom:8px;"><strong>' + esc(pred.ensemble ? pred.ensemble.consensusLabel : 'Ensemble v3') + '</strong> &bull; &rho; = ' + pred.rho.toFixed(2) + ' &bull; sample: ' + pred.sampleDepth.home + ' versus ' + pred.sampleDepth.away + ' matches:</div>' +
         '<div class="factor-list">' +
         (pred.factors || []).map(function (fc) {
           var v = fc.homePct;
@@ -606,7 +679,7 @@
       '<div class="card">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">' +
           '<div>' + compBadge(fx.comp) + ' <span style="font-size:11.5px;color:var(--text-muted);">' + esc(roundLabel(fx.comp, fx.round)) + (fx.leg ? (' &bull; Leg ' + fx.leg) : '') + '</span></div>' +
-          '<span style="font-size:11.5px;color:var(--text-muted);">' + esc(ko.dateLabel) + ' &bull; ' + esc(ko.timeLabel) + '</span>' +
+          '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span style="font-size:11.5px;color:var(--text-muted);">' + esc(ko.dateLabel) + ' &bull; ' + esc(ko.timeLabel) + '</span><button id="insp-ics-btn" class="mini-btn" title="Download calendar invite">.ics</button><button id="insp-share-btn" class="mini-btn" title="Download shareable PNG card">Share Card</button></div>' +
         '</div>' +
         '<div class="hero-match">' +
           '<div class="hero-club">' + shieldSVG(fx.home, 46) + '<strong>' + esc(h.name) + '</strong><span>Elo ' + h.elo + ' &bull; ' + esc(h.form) + '</span></div>' +
@@ -676,6 +749,7 @@
       persist();
       renderMatchesList();
       renderInspector();
+      if (window.PitchIQV8) window.PitchIQV8.toast("Custom result saved & synced to Table Simulator", "ok");
     });
 
     var clrB = document.getElementById("ov-clear");
@@ -701,34 +775,21 @@
     });
     var mReset = document.getElementById("mod-reset");
     if (mReset) mReset.addEventListener("click", function () { delete state.matchMods[fx.id]; renderMatchesList(); renderInspector(); });
+    var icsB = document.getElementById("insp-ics-btn");
+    if (icsB) icsB.addEventListener("click", function () { if (window.PitchIQV7) window.PitchIQV7.downloadFixtureICS(fx); });
+    var shB = document.getElementById("insp-share-btn");
+    if (shB) shB.addEventListener("click", function () { if (window.PitchIQV7) window.PitchIQV7.shareMatchCard(fx.home, fx.away, pred, (fx.comp === "UCL" ? "Champions League" : (fx.comp === "PL" ? "Premier League" : "La Liga")) + " • " + roundLabel(fx.comp, fx.round) + " • " + ko.dateLabel); });
   }
 
   function renderModelBacktestPanel() {
+    if (window.PitchIQV7 && window.PitchIQV7.renderCountdownBanner) window.PitchIQV7.renderCountdownBanner();
     var wrap = document.getElementById("model-backtest-panel");
     if (!wrap || !ENG.evaluateBacktest) return;
     var bt = ENG.evaluateBacktest();
     if (!bt) { wrap.innerHTML = ""; return; }
-    var calRows = bt.buckets.map(function (b) {
-      var actualPct = b.n ? ((b.hits / b.n) * 100) : 0;
-      var predPct = b.n ? ((b.sumP / b.n) * 100) : 0;
-      return '<div><span>' + esc(b.label) + ' (' + b.n + ' games)</span><strong>' +
-        (b.n ? (actualPct.toFixed(0) + '% actual vs ' + predPct.toFixed(0) + '% average') : '—') + '</strong></div>';
-    }).join("");
-    wrap.innerHTML =
-      '<div class="card" style="margin-bottom:14px;">' +
-        '<div class="card-title" style="margin-bottom:8px;">' +
-          '<span>Intelligence Engine v2 — Walk-Forward Backtest &amp; Calibration</span>' +
-          '<span class="tag tag-override">' + bt.totalMatches + ' Completed Matches Tested (Zero Future Peek)</span>' +
-        '</div>' +
-        '<div class="bt-grid">' +
-          '<div class="bt-tile"><span>1X2 Winner Accuracy</span><strong style="color:var(--win);">' + bt.hitRate1x2.toFixed(1) + '%</strong></div>' +
-          '<div class="bt-tile"><span>Multi-Class Brier Score</span><strong style="color:var(--accent);">' + bt.brierScore.toFixed(3) + '</strong><small>Lower is sharper (random = 0.667)</small></div>' +
-          '<div class="bt-tile"><span>Log Loss</span><strong>' + bt.logLoss.toFixed(3) + '</strong><small>Measures probability sharpness</small></div>' +
-          '<div class="bt-tile"><span>Over / Under 2.5 Accuracy</span><strong>' + bt.hitRateO25.toFixed(1) + '%</strong></div>' +
-          '<div class="bt-tile"><span>Both Score Accuracy</span><strong>' + bt.hitRateBTTS.toFixed(1) + '%</strong></div>' +
-        '</div>' +
-        '<div class="bt-cal-strip">' + calRows + '</div>' +
-      '</div>';
+    if (window.PitchIQV7 && window.PitchIQV7.renderAuditPanel) {
+      window.PitchIQV7.renderAuditPanel(wrap, bt);
+    }
   }
 
   function renderMatchesView() {
@@ -759,6 +820,18 @@
     var chartEl = document.getElementById("table-chart");
     var tblEl = document.getElementById("table-output");
 
+    if (state.simMode === "justice" && window.PitchIQV7) {
+      window.PitchIQV7.renderJusticeTable(comp, chartEl, tblEl);
+      return;
+    }
+    if (state.simMode === "bracket" && window.PitchIQV7) {
+      window.PitchIQV7.renderUCLBracket(chartEl, tblEl);
+      return;
+    }
+    if (state.simMode === "race" && window.PitchIQV8) {
+      window.PitchIQV8.renderRaceTracker(comp, chartEl, tblEl);
+      return;
+    }
     if (state.simMode === "current") {
       var rows = DATA.standings[comp] || [];
       if (chartEl) chartEl.innerHTML = renderTopBarSVG(rows.slice(0, 6).map(function (r) {
@@ -938,6 +1011,11 @@
         '<div><div class="kpi-label">Defense xGA</div><div style="font-size:20px;font-weight:800;color:var(--loss);">' + club.defXG.toFixed(2) + '</div></div>' +
         '<div><div class="kpi-label">Avg Run-In FDR</div><div style="font-size:20px;font-weight:800;">' + avgFDR.toFixed(2) + ' / 5</div></div>' +
         '<div><div class="kpi-label">Proj. Added Pts</div><div style="font-size:20px;font-weight:800;color:var(--accent);">+' + projAdd.toFixed(1) + '</div></div>' +
+        '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' +
+          '<button id="club-fav-btn" class="star-btn' + (window.PitchIQV7 && window.PitchIQV7.isClubFav(club.code) ? ' active' : '') + '">&#9733; ' + (window.PitchIQV7 && window.PitchIQV7.isClubFav(club.code) ? 'Favorited' : 'Favorite') + '</button>' +
+          '<button id="club-pin-btn" class="mini-btn">Pin Countdown</button>' +
+          '<button id="club-ics-btn" class="mini-btn">Run-In (.ics)</button>' +
+        '</div>' +
       '</div>';
 
     // 6-axis SVG radar
@@ -961,6 +1039,20 @@
         '<div style="font-size:10.5px;opacity:0.95;">' + esc(g.date) + ' &bull; ' + pct(g.winProb, 0) + ' win</div>' +
       '</div>';
     }).join("");
+
+    if (window.PitchIQV7) {
+      window.PitchIQV7.renderTacticalMatrix(club.code);
+      if (window.PitchIQV8) {
+        window.PitchIQV8.renderClubFatigueCard(club.code);
+        window.PitchIQV8.renderClubGoalTiming(club.code);
+      }
+      var cfb = document.getElementById("club-fav-btn");
+      if (cfb) cfb.addEventListener("click", function () { window.PitchIQV7.toggleFavClub(club.code); renderClubsView(); });
+      var cpb = document.getElementById("club-pin-btn");
+      if (cpb) cpb.addEventListener("click", function () { window.PitchIQV7.pinClub(club.code); renderClubsView(); });
+      var cib = document.getElementById("club-ics-btn");
+      if (cib) cib.addEventListener("click", function () { window.PitchIQV7.downloadClubRunInICS(club.code); });
+    }
   }
 
   function buildRadarSVG(seriesList, labels) {
@@ -1022,7 +1114,7 @@
   function renderValueView() {
     var fxSel = document.getElementById("val-fx-select");
     if (fxSel && fxSel.options.length === 0) {
-      DATA.fixtures.slice(0, 120).forEach(function (f) {
+      DATA.fixtures.forEach(function (f) {
         var opt = document.createElement("option");
         opt.value = f.id;
         opt.textContent = "[" + f.comp + "] " + DATA.clubs[f.home].name + " vs " + DATA.clubs[f.away].name + " (" + f.date + ")";
@@ -1103,6 +1195,9 @@
       updateSlipBadge();
       openDrawer();
     };
+    if (window.PitchIQV7 && window.PitchIQV7.renderMatchweekScanner) {
+      window.PitchIQV7.renderMatchweekScanner(document.getElementById("value-scanner-wrap"));
+    }
   }
 
   // ---------- VIEW 5: HEAD-TO-HEAD LAB ----------
@@ -1169,7 +1264,12 @@
       });
       injCurve.push(p2.pHome * 100);
     }
-    document.getElementById("h2h-sens-wrap").innerHTML = buildLineChartSVG(injCurve, h.name + " Win % Sensitivity to Injury Impact (0% to 30%)");
+    document.getElementById("h2h-sens-wrap").innerHTML = buildLineChartSVG(injCurve, h.name + " Win % Sensitivity to Injury Impact (0% to 30%)") + '<button id="h2h-share-btn" class="mini-btn" style="margin-top:8px;">Share H2H Card (PNG)</button>';
+    var hsb = document.getElementById("h2h-share-btn");
+    if (hsb) hsb.addEventListener("click", function () { if (window.PitchIQV7) window.PitchIQV7.shareMatchCard(h.code, a.code, pred, "Head-to-Head Lab Forecast"); });
+    if (window.PitchIQV7 && window.PitchIQV7.renderH2HPastMeetings) {
+      window.PitchIQV7.renderH2HPastMeetings(state.h2hHome, state.h2hAway);
+    }
   }
 
   // ---------- COMMAND PALETTE (Ctrl+K / Cmd+K) ----------
@@ -1267,6 +1367,7 @@
     document.getElementById("open-slip-btn").addEventListener("click", openDrawer);
     document.getElementById("close-slip-btn").addEventListener("click", closeDrawer);
     document.getElementById("drawer-backdrop").addEventListener("click", closeDrawer);
+    document.querySelectorAll("[data-drawer-tab]").forEach(function (btn) { btn.addEventListener("click", function () { state.drawerTab = btn.getAttribute("data-drawer-tab"); renderSlipDrawer(); }); });
 
     document.getElementById("open-cmd-btn").addEventListener("click", openCmdPalette);
     document.getElementById("close-cmd-btn").addEventListener("click", closeCmdPalette);

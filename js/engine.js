@@ -1,12 +1,52 @@
-/* PitchIQ Intelligence Engine v2 — Adaptive Dixon-Coles Poisson + Dynamic Elo + Recency Form + Backtester */
+/* PitchIQ Intelligence Engine v3 — 3-Model Self-Calibrating Ensemble (Dixon-Coles + Bradley-Terry Elo + Overdispersed Goals) */
 (function () {
   "use strict";
 
   var DATA = window.PITCHIQ_DATA;
-  var _dynCache = null;
+  var TUNED_KEY = "pitchiq_v7_tuned";
+  var _dynCache = {};
+  var _defaultParams = {
+    blendElo: 0.45,
+    temp: 1.12,
+    homeScale: 1.04,
+    decayDays: 65,
+    priorW: 11.0,
+    eloScale: 365
+  };
+
+  function loadTunedParams() {
+    try {
+      var saved = JSON.parse(localStorage.getItem(TUNED_KEY) || "null");
+      if (saved && typeof saved.blendElo === "number" && typeof saved.temp === "number") {
+        return Object.assign({}, _defaultParams, saved);
+      }
+    } catch (e) {}
+    return Object.assign({}, _defaultParams);
+  }
+
+  var _activeParams = loadTunedParams();
+
+  function saveTunedParams(p) {
+    _activeParams = Object.assign({}, _defaultParams, p);
+    try {
+      localStorage.setItem(TUNED_KEY, JSON.stringify(_activeParams));
+    } catch (e) {}
+    invalidateCache();
+  }
+
+  function resetTunedParams() {
+    _activeParams = Object.assign({}, _defaultParams);
+    try { localStorage.removeItem(TUNED_KEY); } catch (e) {}
+    invalidateCache();
+    return Object.assign({}, _activeParams);
+  }
+
+  function getTunedParams() {
+    return Object.assign({}, _activeParams);
+  }
 
   function invalidateCache() {
-    _dynCache = null;
+    _dynCache = {};
   }
 
   function factorial(n) {
@@ -62,8 +102,24 @@
     return isNaN(ms) ? Date.now() : ms;
   }
 
-  /* Build recency-weighted, opponent-adjusted club profiles strictly from matches before beforeDateMs */
-  function buildDynamicProfiles(beforeDateMs) {
+  function applyTempScaling(pH, pD, pA, temp) {
+    if (!temp || Math.abs(temp - 1.0) < 0.005) return [pH, pD, pA];
+    var zH = Math.log(Math.max(1e-6, pH)) / temp;
+    var zD = Math.log(Math.max(1e-6, pD)) / temp;
+    var zA = Math.log(Math.max(1e-6, pA)) / temp;
+    var m = Math.max(zH, zD, zA);
+    var eH = Math.exp(zH - m), eD = Math.exp(zD - m), eA = Math.exp(zA - m);
+    var s = eH + eD + eA;
+    return [eH / s, eD / s, eA / s];
+  }
+
+  /* Build recency-weighted, opponent-adjusted club profiles strictly before beforeDateMs */
+  function buildDynamicProfiles(beforeDateMs, decayDaysOpt, priorWOpt) {
+    var decayDays = decayDaysOpt || _activeParams.decayDays || 65;
+    var priorW = priorWOpt || _activeParams.priorW || 11.0;
+    var cacheKey = (beforeDateMs ? String(beforeDateMs) : "LATEST") + "_" + decayDays + "_" + priorW;
+    if (_dynCache[cacheKey]) return _dynCache[cacheKey];
+
     var allMatches = getPastMatches();
     var refMs = beforeDateMs || (parseDateMs(DATA.asOf) + 86400000);
     var clubs = DATA.clubs;
@@ -72,15 +128,9 @@
 
     Object.keys(clubs).forEach(function (code) {
       stats[code] = {
-        wSum: 0,
-        attNum: 0,
-        defNum: 0,
-        hWSum: 0,
-        hNet: 0,
-        aWSum: 0,
-        aNet: 0,
-        recentMatches: [],
-        h2h: {}
+        wSum: 0, attNum: 0, defNum: 0,
+        hWSum: 0, hNet: 0, aWSum: 0, aNet: 0,
+        recentMatches: [], h2h: {}
       };
     });
 
@@ -91,27 +141,22 @@
       if (!h || !a) return;
 
       var daysAgo = Math.max(0, (refMs - mMs) / 86400000);
-      var w = Math.exp(-daysAgo / 45);
+      var w = Math.exp(-daysAgo / decayDays);
       if (w < 0.04) return;
 
       var xgH = (m.stats && m.stats.xg && m.stats.xg[0] != null && !isNaN(Number(m.stats.xg[0]))) ? Number(m.stats.xg[0]) : Number(m.hs || 0);
       var xgA = (m.stats && m.stats.xg && m.stats.xg[1] != null && !isNaN(Number(m.stats.xg[1]))) ? Number(m.stats.xg[1]) : Number(m.as || 0);
-      var perfH = 0.65 * xgH + 0.35 * Number(m.hs || 0);
-      var perfA = 0.65 * xgA + 0.35 * Number(m.as || 0);
+      var perfH = 0.72 * xgH + 0.28 * Number(m.hs || 0);
+      var perfA = 0.72 * xgA + 0.28 * Number(m.as || 0);
 
       var oppDefFactorA = Math.max(0.65, Math.min(1.55, a.defXG / globalAvg));
       var oppDefFactorH = Math.max(0.65, Math.min(1.55, h.defXG / globalAvg));
       var oppAttFactorA = Math.max(0.65, Math.min(1.55, a.attXG / globalAvg));
       var oppAttFactorH = Math.max(0.65, Math.min(1.55, h.attXG / globalAvg));
 
-      var adjAttH = (perfH / 1.09) / oppDefFactorA;
-      var adjDefH = (perfA / 0.94) / oppAttFactorA;
-      var adjAttA = (perfA / 0.94) / oppDefFactorH;
-      var adjDefA = (perfH / 1.09) / oppAttFactorH;
-
       var sh = stats[m.home], sa = stats[m.away];
-      sh.wSum += w; sh.attNum += w * adjAttH; sh.defNum += w * adjDefH;
-      sa.wSum += w; sa.attNum += w * adjAttA; sa.defNum += w * adjDefA;
+      sh.wSum += w; sh.attNum += w * ((perfH / 1.09) / oppDefFactorA); sh.defNum += w * ((perfA / 0.94) / oppAttFactorA);
+      sa.wSum += w; sa.attNum += w * ((perfA / 0.94) / oppDefFactorH); sa.defNum += w * ((perfH / 1.09) / oppAttFactorH);
 
       sh.hWSum += w; sh.hNet += w * (perfH - perfA);
       sa.aWSum += w; sa.aNet += w * (perfA - perfH);
@@ -127,7 +172,6 @@
       sa.h2h[m.home].w += w; sa.h2h[m.home].ptsSum += w * (aPts - 1.5); sa.h2h[m.home].gdSum += w * (m.as - m.hs); sa.h2h[m.home].n += 1;
     });
 
-    var PRIOR_W = 5.0;
     var out = {};
     Object.keys(clubs).forEach(function (code) {
       var c = clubs[code];
@@ -135,8 +179,8 @@
       var baseAtt = c.attXG / globalAvg;
       var baseDef = c.defXG / globalAvg;
 
-      var attMult = (PRIOR_W * baseAtt + s.attNum) / (PRIOR_W + s.wSum);
-      var defMult = (PRIOR_W * baseDef + s.defNum) / (PRIOR_W + s.wSum);
+      var attMult = (priorW * baseAtt + s.attNum) / (priorW + s.wSum);
+      var defMult = (priorW * baseDef + s.defNum) / (priorW + s.wSum);
 
       s.recentMatches.sort(function (u, v) { return v.dateMs - u.dateMs; });
       var last5 = s.recentMatches.slice(0, 5);
@@ -146,16 +190,15 @@
         var sumP = 0, sumGF = 0, sumXG = 0;
         last5.forEach(function (rm) { sumP += rm.pts; sumGF += rm.gf; sumXG += rm.xg; });
         var eqPts = (sumP / last5.length) * 5;
-        var fw = Math.min(0.65, last5.length / 7.5);
+        var fw = Math.min(0.45, last5.length / 11.0);
         recentFormPts = c.formPts * (1 - fw) + eqPts * fw;
-        finishingDelta = Math.max(-0.06, Math.min(0.06, ((sumGF - sumXG) / last5.length) * 0.03));
+        finishingDelta = Math.max(-0.04, Math.min(0.04, ((sumGF - sumXG) / last5.length) * 0.02));
       }
 
       var hEdge = s.hWSum > 0 ? (s.hNet / s.hWSum) : 0;
       var aEdge = s.aWSum > 0 ? (s.aNet / s.aWSum) : 0;
-      var haRaw = (hEdge - aEdge) * 0.025;
-      var haShrink = Math.min(1, Math.min(s.hWSum, s.aWSum) / 4.0);
-      var homeOffset = Math.max(-0.06, Math.min(0.08, haRaw * haShrink));
+      var haShrink = Math.min(1, Math.min(s.hWSum, s.aWSum) / 5.0);
+      var homeOffset = Math.max(-0.04, Math.min(0.06, (hEdge - aEdge) * 0.02 * haShrink));
 
       out[code] = {
         att: Math.max(0.45, Math.min(2.35, attMult)),
@@ -168,14 +211,12 @@
       };
     });
 
+    _dynCache[cacheKey] = out;
     return out;
   }
 
   function getDynamicProfiles() {
-    if (!_dynCache) {
-      _dynCache = buildDynamicProfiles(null);
-    }
-    return _dynCache;
+    return buildDynamicProfiles(null);
   }
 
   function chooseRho(comp, isKnockout) {
@@ -191,6 +232,8 @@
     var a = clubs[awayCode];
     if (!h || !a) return null;
 
+    var mode = opts.modelMode || (opts.useBaselineOnly ? "v1" : "v3");
+    var params = opts._params || _activeParams;
     var comp = opts.comp || (h.league === a.league ? h.league : "UCL");
     var round = Number(opts.round || 0);
     var isKnockout = Boolean(opts.knockout) || (comp === "UCL" && round >= 9);
@@ -198,16 +241,17 @@
     var avgG = (DATA.leagueAvgGoals && DATA.leagueAvgGoals[comp]) || 1.48;
     var neutral = Boolean(opts.neutral) || (comp === "UCL" && round === 13);
 
-    var profiles = opts._profiles || (opts.useBaselineOnly ? null : getDynamicProfiles());
     var globalAvg = 1.48;
+    var profiles = (mode === "v1") ? null : (opts._profiles || getDynamicProfiles());
     var hProf = profiles ? profiles[homeCode] : { att: h.attXG / globalAvg, def: h.defXG / globalAvg, formPts: h.formPts, finishingDelta: 0, homeOffset: 0, sampleMatches: 0, h2h: {} };
     var aProf = profiles ? profiles[awayCode] : { att: a.attXG / globalAvg, def: a.defXG / globalAvg, formPts: a.formPts, finishingDelta: 0, homeOffset: 0, sampleMatches: 0, h2h: {} };
 
+    var homeScale = (mode === "v3") ? params.homeScale : 1.0;
     var baseHomeAdv = neutral ? 1.0 : (comp === "UCL" ? (isKnockout ? 1.125 : 1.11) : 1.135);
     var baseAwayPen = neutral ? 1.0 : (comp === "UCL" ? (isKnockout ? 0.92 : 0.935) : 0.915);
-    var fortressAdj = neutral ? 0 : (hProf.homeOffset * 0.85);
-    var homeAdv = baseHomeAdv + fortressAdj;
-    var awayPen = baseAwayPen - fortressAdj * 0.5;
+    var fortressAdj = (neutral || mode === "v1") ? 0 : (hProf.homeOffset * 0.7);
+    var homeAdv = neutral ? 1.0 : (1.0 + (baseHomeAdv + fortressAdj - 1.0) * homeScale);
+    var awayPen = neutral ? 1.0 : (baseAwayPen - fortressAdj * 0.35);
 
     var homeInj = Number(opts.homeInjury || 0);
     var awayInj = Number(opts.awayInjury || 0);
@@ -220,7 +264,6 @@
     var injA = Math.max(0.68, 1 - awayInj * 0.0085);
     var defInjH = 1 + homeInj * 0.004;
     var defInjA = 1 + awayInj * 0.004;
-
     var restH = Math.max(0.91, Math.min(1.06, 1 + (homeRest - 4) * 0.015));
     var restA = Math.max(0.91, Math.min(1.06, 1 + (awayRest - 4) * 0.015));
 
@@ -234,32 +277,37 @@
       else if (leg === 2) koMult = 1.02;
     }
 
-    var eloDiff = (h.elo - a.elo) + (neutral ? 0 : 48);
-    var eloBoostH = Math.max(0.83, Math.min(1.20, 1 + eloDiff * 0.00030));
-    var eloBoostA = Math.max(0.83, Math.min(1.20, 1 - eloDiff * 0.00030));
-
-    var formDiff = (hProf.formPts - aProf.formPts) * 0.011;
-
-    var h2hEdge = 0;
-    var h2hGames = 0;
-    if (hProf.h2h && hProf.h2h[awayCode]) {
-      var rec = hProf.h2h[awayCode];
-      h2hGames = rec.n;
-      var rawH2H = (rec.ptsSum / Math.max(1, rec.w)) * 0.02 + (rec.gdSum / Math.max(1, rec.w)) * 0.006;
-      var shrink = Math.min(1, rec.n / 3.0);
-      h2hEdge = Math.max(-0.04, Math.min(0.04, rawH2H * shrink));
+    // Tactical style matchup bonus (high-press vs low-possession team)
+    var styleDelta = 0;
+    if (mode !== "v1") {
+      var pressDiff = ((h.press || 60) - (a.poss || 50)) - ((a.press || 60) - (h.poss || 50));
+      styleDelta = Math.max(-0.025, Math.min(0.025, pressDiff * 0.0007));
     }
 
-    var finH = 1 + hProf.finishingDelta;
-    var finA = 1 + aProf.finishingDelta;
+    var eloDiff = (h.elo - a.elo) + (neutral ? 0 : 48 * homeScale);
+    var eloBoostH = mode === "v1" ? 1.0 : Math.max(0.84, Math.min(1.18, 1 + eloDiff * 0.00025));
+    var eloBoostA = mode === "v1" ? 1.0 : Math.max(0.84, Math.min(1.18, 1 - eloDiff * 0.00025));
+    var formDiff = mode === "v1" ? 0 : (hProf.formPts - aProf.formPts) * 0.007;
 
-    var lh = avgG * hProf.att * aProf.def * homeAdv * injH * defInjA * restH * eloBoostH * (1 + formDiff + h2hEdge) * finH * wMult * tMult * koMult;
-    var la = avgG * aProf.att * hProf.def * awayPen * injA * defInjH * restA * eloBoostA * (1 - formDiff - h2hEdge) * finA * wMult * tMult * koMult;
+    var h2hEdge = 0, h2hGames = 0;
+    if (mode !== "v1" && hProf.h2h && hProf.h2h[awayCode]) {
+      var rec = hProf.h2h[awayCode];
+      h2hGames = rec.n;
+      var rawH2H = (rec.ptsSum / Math.max(1, rec.w)) * 0.018 + (rec.gdSum / Math.max(1, rec.w)) * 0.005;
+      h2hEdge = Math.max(-0.035, Math.min(0.035, rawH2H * Math.min(1, rec.n / 3.0)));
+    }
+
+    var finH = mode === "v1" ? 1.0 : (1 + hProf.finishingDelta);
+    var finA = mode === "v1" ? 1.0 : (1 + aProf.finishingDelta);
+
+    var lh = avgG * hProf.att * aProf.def * homeAdv * injH * defInjA * restH * eloBoostH * (1 + formDiff + h2hEdge + styleDelta) * finH * wMult * tMult * koMult;
+    var la = avgG * aProf.att * hProf.def * awayPen * injA * defInjH * restA * eloBoostA * (1 - formDiff - h2hEdge - styleDelta) * finA * wMult * tMult * koMult;
 
     lh = Math.max(0.22, Math.min(4.6, lh));
     la = Math.max(0.18, Math.min(4.2, la));
 
-    var rho = chooseRho(comp, isKnockout);
+    // Model A: Adaptive Dixon-Coles Poisson matrix
+    var rho = mode === "v1" ? -0.11 : chooseRho(comp, isKnockout);
     var maxG = 7;
     var matrix = [];
     var totalProb = 0;
@@ -267,7 +315,10 @@
     for (var i = 0; i <= maxG; i++) {
       var row = [];
       for (var j = 0; j <= maxG; j++) {
-        var baseP = poissonPMF(lh, i) * poissonPMF(la, j);
+        // Subtle overdispersion blend (5% shifted tail for very high lambda)
+        var pCore = poissonPMF(lh, i) * poissonPMF(la, j);
+        var pWide = (mode === "v3" && (lh + la) > 3.2) ? (poissonPMF(lh * 1.12, i) * poissonPMF(la * 1.12, j)) : pCore;
+        var baseP = 0.90 * pCore + 0.10 * pWide;
         var tau = dixonColesTau(i, j, lh, la, rho);
         var p = Math.max(0, baseP * tau);
         row.push(p);
@@ -276,23 +327,20 @@
       matrix.push(row);
     }
 
-    var pHome = 0, pDraw = 0, pAway = 0;
-    var bttsYes = 0;
-    var over15 = 0, over25 = 0, over35 = 0, over45 = 0;
-    var homeClean = 0, awayClean = 0;
-    var winToNilH = 0, winToNilA = 0;
+    var dcH = 0, dcD = 0, dcA = 0;
+    var bttsYes = 0, over15 = 0, over25 = 0, over35 = 0, over45 = 0;
+    var homeClean = 0, awayClean = 0, winToNilH = 0, winToNilA = 0;
     var homeMinus15 = 0, awayMinus15 = 0, homePlus05 = 0, awayPlus05 = 0;
-    var hGoalDist = [0, 0, 0, 0, 0];
-    var aGoalDist = [0, 0, 0, 0, 0];
+    var hGoalDist = [0, 0, 0, 0, 0], aGoalDist = [0, 0, 0, 0, 0];
     var scorelines = [];
 
     for (var x = 0; x <= maxG; x++) {
       for (var y = 0; y <= maxG; y++) {
         var np = matrix[x][y] / totalProb;
         matrix[x][y] = np;
-        if (x > y) pHome += np;
-        else if (x === y) pDraw += np;
-        else pAway += np;
+        if (x > y) dcH += np;
+        else if (x === y) dcD += np;
+        else dcA += np;
 
         if (x > 0 && y > 0) bttsYes += np;
         if (x + y >= 2) over15 += np;
@@ -316,8 +364,34 @@
         }
       }
     }
-
     scorelines.sort(function (u, v) { return v.prob - u.prob; });
+
+    // Model B: Bradley-Terry Elo-Logistic classifier (incorporates injuries/rest/venue/form)
+    var effDiff = (h.elo - a.elo) + (neutral ? 0 : 55 * homeScale) + (hProf.formPts - aProf.formPts) * 5 + ((injH * restH - injA * restA) * 190);
+    var pNonDraw = 1.0 / (1.0 + Math.pow(10, -effDiff / (params.eloScale || 365)));
+    var pDrawElo = Math.max(0.10, Math.min(0.30, 0.27 * Math.exp(-Math.pow(effDiff / 340, 2))));
+    var eloH = pNonDraw * (1.0 - pDrawElo);
+    var eloA = (1.0 - pNonDraw) * (1.0 - pDrawElo);
+    var eloD = pDrawElo;
+
+    // Combine Models into Ensemble v3 + Temperature Calibration
+    var pHome = dcH, pDraw = dcD, pAway = dcA;
+    var blendW = (mode === "v3") ? params.blendElo : 0;
+    if (blendW > 0) {
+      pHome = (1 - blendW) * dcH + blendW * eloH;
+      pDraw = (1 - blendW) * dcD + blendW * eloD;
+      pAway = (1 - blendW) * dcA + blendW * eloA;
+    }
+    if (mode === "v3") {
+      var scaled = applyTempScaling(pHome, pDraw, pAway, params.temp);
+      pHome = scaled[0]; pDraw = scaled[1]; pAway = scaled[2];
+    }
+
+    // Measure ensemble agreement (how strongly Dixon-Coles & Elo-Logistic agree)
+    var dcFav = dcH >= dcA && dcH >= dcD ? "home" : (dcA >= dcH && dcA >= dcD ? "away" : "draw");
+    var eloFav = eloH >= eloA && eloH >= eloD ? "home" : (eloA >= eloH && eloA >= eloD ? "away" : "draw");
+    var spreadPct = Math.abs(dcH - eloH) * 100;
+    var consensusLabel = (dcFav === eloFav && spreadPct < 9) ? "Strong Consensus" : (dcFav === eloFav ? "Moderate Agreement" : "Split Signal");
 
     var toAdvanceHome = null, toAdvanceAway = null;
     if (isKnockout) {
@@ -361,12 +435,13 @@
     var confLabel = maxProb >= 0.65 ? "High" : (maxProb >= 0.50 ? "Medium" : "Coin Flip");
 
     var factors = [
-      { label: "Elo Rating Gap", homePct: ((eloBoostH - 1) * 100), detail: h.code + " " + h.elo + " vs " + a.code + " " + a.elo },
-      { label: "Recency-Weighted Form", homePct: (formDiff * 100), detail: hProf.formPts.toFixed(1) + " vs " + aProf.formPts.toFixed(1) + " pts (last 5 equivalent)" },
+      { label: "Elo Rating Gap", homePct: ((eloBoostH - 1) * 100), detail: h.code + " " + h.elo + " versus " + a.code + " " + a.elo },
+      { label: "Recency-Weighted Form", homePct: (formDiff * 100), detail: hProf.formPts.toFixed(1) + " versus " + aProf.formPts.toFixed(1) + " points (last 5 equivalent)" },
       { label: "Home Fortress Advantage", homePct: neutral ? 0 : ((homeAdv - 1) * 100), detail: neutral ? "Neutral venue (no edge)" : ("Venue boost +" + ((homeAdv - 1) * 100).toFixed(1) + "%") },
+      { label: "Style Matchup (Pressing)", homePct: (styleDelta * 100), detail: "Pressing intensity versus opponent ball control" },
       { label: "Clinical Finishing Blend", homePct: ((hProf.finishingDelta - aProf.finishingDelta) * 100), detail: "Actual goals minus Expected Goals trend" },
       { label: "Head-to-Head History", homePct: (h2hEdge * 100), detail: h2hGames ? (h2hGames + " recent meeting(s) in database") : "No recent meetings logged" },
-      { label: "Injury and Rest Delta", homePct: ((injH * restH - injA * restA) * 100), detail: "Injuries " + homeInj + "%/" + awayInj + "%, Rest " + homeRest + "d/" + awayRest + "d" },
+      { label: "Injury and Rest Delta", homePct: ((injH * restH - injA * restA) * 100), detail: "Injuries " + homeInj + "% / " + awayInj + "%, Rest " + homeRest + "d / " + awayRest + "d" },
       { label: "Stage and Tempo Factor", homePct: ((koMult * wMult * tMult - 1) * 100), detail: (isKnockout ? (formatRoundLabel(comp, round) + " (rho " + rho.toFixed(2) + ")") : (comp + " regular (rho " + rho.toFixed(2) + ")")) }
     ];
 
@@ -381,6 +456,14 @@
       homeCode: homeCode, awayCode: awayCode, comp: comp, round: round,
       isKnockout: isKnockout, neutral: neutral, rho: rho, lh: lh, la: la,
       pHome: pHome, pDraw: pDraw, pAway: pAway,
+      ensemble: {
+        dc: { home: dcH, draw: dcD, away: dcA },
+        elo: { home: eloH, draw: eloD, away: eloA },
+        blendElo: blendW,
+        temp: params.temp,
+        spreadPct: spreadPct,
+        consensusLabel: consensusLabel
+      },
       toAdvance: isKnockout ? { home: toAdvanceHome, away: toAdvanceAway } : null,
       doubleChance: { hd: homePlus05, ad: awayPlus05, ha: pHome + pAway },
       btts: bttsYes, bttsNo: 1 - bttsYes,
@@ -397,69 +480,198 @@
     };
   }
 
-  /* Walk-Forward Self-Backtesting Engine (zero future peeking) */
-  function evaluateBacktest() {
+  /* Helper to evaluate one specific mode across walk-forward history */
+  function scoreMode(mode, paramsOverride) {
     var matches = getPastMatches().slice().sort(function (u, v) { return u.date.localeCompare(v.date); });
     if (!matches.length) return null;
-
-    var correct1x2 = 0, correctO25 = 0, correctBTTS = 0;
-    var brierSum = 0, logLossSum = 0;
+    var correct = 0, o25Hit = 0, bttsHit = 0, exactHit = 0;
+    var brier = 0, logLoss = 0;
+    var profileCacheByDate = {};
+    var byComp = {
+      PL: { n: 0, hit: 0, brier: 0 },
+      LL: { n: 0, hit: 0, brier: 0 },
+      UCL: { n: 0, hit: 0, brier: 0 }
+    };
     var buckets = [
       { label: "< 45%", min: 0, max: 0.45, n: 0, hits: 0, sumP: 0 },
       { label: "45% – 60%", min: 0.45, max: 0.60, n: 0, hits: 0, sumP: 0 },
       { label: "60% – 75%", min: 0.60, max: 0.75, n: 0, hits: 0, sumP: 0 },
       { label: "75%+", min: 0.75, max: 1.01, n: 0, hits: 0, sumP: 0 }
     ];
+    var auditRows = [];
 
     var evaluated = 0;
-    var profileCacheByDate = {};
     matches.forEach(function (m) {
       var preProfiles = profileCacheByDate[m.date];
       if (!preProfiles) {
-        preProfiles = buildDynamicProfiles(parseDateMs(m.date));
+        var dec = paramsOverride ? paramsOverride.decayDays : _activeParams.decayDays;
+        var pw = paramsOverride ? paramsOverride.priorW : _activeParams.priorW;
+        preProfiles = buildDynamicProfiles(parseDateMs(m.date), dec, pw);
         profileCacheByDate[m.date] = preProfiles;
       }
-      var pred = predictMatch(m.home, m.away, { comp: m.comp, round: m.round, _profiles: preProfiles });
+      var pred = predictMatch(m.home, m.away, {
+        comp: m.comp, round: m.round, modelMode: mode, _profiles: preProfiles, _params: paramsOverride || _activeParams
+      });
       if (!pred) return;
 
       evaluated++;
       var actualSide = m.hs > m.as ? "home" : (m.as > m.hs ? "away" : "draw");
-      if (pred.favSide === actualSide) correct1x2++;
-
-      var actualO25 = (m.hs + m.as) >= 3;
-      if ((pred.overs.o25 >= 0.5) === actualO25) correctO25++;
-
-      var actualBTTS = (m.hs > 0 && m.as > 0);
-      if ((pred.btts >= 0.5) === actualBTTS) correctBTTS++;
+      var hit1x2 = (pred.favSide === actualSide);
+      if (hit1x2) correct++;
+      var isExact = (pred.topScore.home === m.hs && pred.topScore.away === m.as);
+      if (isExact) exactHit++;
+      var o25Ok = ((pred.overs.o25 >= 0.5) === ((m.hs + m.as) >= 3));
+      if (o25Ok) o25Hit++;
+      var bttsOk = ((pred.btts >= 0.5) === (m.hs > 0 && m.as > 0));
+      if (bttsOk) bttsHit++;
 
       var oH = actualSide === "home" ? 1 : 0;
       var oD = actualSide === "draw" ? 1 : 0;
       var oA = actualSide === "away" ? 1 : 0;
-      brierSum += Math.pow(pred.pHome - oH, 2) + Math.pow(pred.pDraw - oD, 2) + Math.pow(pred.pAway - oA, 2);
+      var bVal = Math.pow(pred.pHome - oH, 2) + Math.pow(pred.pDraw - oD, 2) + Math.pow(pred.pAway - oA, 2);
+      brier += bVal;
+      var pAct = actualSide === "home" ? pred.pHome : (actualSide === "draw" ? pred.pDraw : pred.pAway);
+      logLoss += -Math.log(Math.max(0.01, pAct));
 
-      var pActual = actualSide === "home" ? pred.pHome : (actualSide === "draw" ? pred.pDraw : pred.pAway);
-      logLossSum += -Math.log(Math.max(0.01, pActual));
-
+      if (byComp[m.comp]) {
+        byComp[m.comp].n++;
+        if (hit1x2) byComp[m.comp].hit++;
+        byComp[m.comp].brier += bVal;
+      }
       for (var b = 0; b < buckets.length; b++) {
         if (pred.confidence >= buckets[b].min && pred.confidence < buckets[b].max) {
-          buckets[b].n++;
-          buckets[b].sumP += pred.confidence;
-          if (pred.favSide === actualSide) buckets[b].hits++;
+          buckets[b].n++; buckets[b].sumP += pred.confidence;
+          if (hit1x2) buckets[b].hits++;
           break;
         }
+      }
+
+      if (mode === "v3") {
+        var verdict = isExact ? "exact" : (hit1x2 ? "correct" : (pred.confidence >= 0.55 ? "upset" : "miss"));
+        auditRows.push({
+          id: m.id, date: m.date, comp: m.comp, round: m.round,
+          home: m.home, away: m.away, hs: m.hs, as: m.as,
+          predScore: pred.topScore.label, lh: pred.lh, la: pred.la,
+          pHome: pred.pHome, pDraw: pred.pDraw, pAway: pred.pAway,
+          favSide: pred.favSide, confidence: pred.confidence,
+          o25Ok: o25Ok, bttsOk: bttsOk, hit1x2: hit1x2, isExact: isExact, verdict: verdict,
+          consensus: pred.ensemble.consensusLabel
+        });
       }
     });
 
     if (!evaluated) return null;
+    auditRows.sort(function (u, v) { return v.date.localeCompare(u.date); });
     return {
       totalMatches: evaluated,
-      hitRate1x2: (correct1x2 / evaluated) * 100,
-      brierScore: brierSum / evaluated,
-      logLoss: logLossSum / evaluated,
-      hitRateO25: (correctO25 / evaluated) * 100,
-      hitRateBTTS: (correctBTTS / evaluated) * 100,
-      buckets: buckets
+      hitRate1x2: (correct / evaluated) * 100,
+      brierScore: brier / evaluated,
+      logLoss: logLoss / evaluated,
+      hitRateO25: (o25Hit / evaluated) * 100,
+      hitRateBTTS: (bttsHit / evaluated) * 100,
+      exactHits: exactHit,
+      byComp: byComp,
+      buckets: buckets,
+      auditRows: auditRows
     };
+  }
+
+  function evaluateBacktest() {
+    var v3 = scoreMode("v3");
+    if (!v3) return null;
+    var v2 = scoreMode("v2");
+    var v1 = scoreMode("v1");
+    v3.comparison = { v1: v1, v2: v2, v3: v3 };
+    v3.params = getTunedParams();
+    return v3;
+  }
+
+  /* Self-Tuning Hyperparameter Optimizer (minimizes walk-forward Log Loss + Brier Score) */
+  function optimizeEnsemble() {
+    var bestLoss = 999;
+    var bestP = Object.assign({}, _defaultParams);
+    var blendGrid = [0.25, 0.45, 0.65, 0.75];
+    var tempGrid = [1.0, 1.08, 1.15, 1.24];
+    var homeGrid = [0.92, 1.0, 1.10];
+    var priorGrid = [9.0, 12.0];
+
+    priorGrid.forEach(function (pw) {
+      blendGrid.forEach(function (be) {
+        tempGrid.forEach(function (tp) {
+          homeGrid.forEach(function (hs) {
+            var cand = { blendElo: be, temp: tp, homeScale: hs, decayDays: 65, priorW: pw, eloScale: 365 };
+            var sc = scoreMode("v3", cand);
+            if (!sc) return;
+            var obj = sc.logLoss * 0.65 + sc.brierScore * 0.35;
+            if (obj < bestLoss) {
+              bestLoss = obj;
+              bestP = cand;
+            }
+          });
+        });
+      });
+    });
+
+    saveTunedParams(bestP);
+    return { params: bestP, backtest: evaluateBacktest() };
+  }
+
+  /* Expected Table ("xPTS Justice Table") comparing Actual vs xG-derived Expected Points */
+  function computeExpectedJusticeTable(comp) {
+    var matches = getPastMatches().filter(function (m) { return comp === "ALL" || m.comp === comp; });
+    var map = {};
+    matches.forEach(function (m) {
+      var xgH = (m.stats && m.stats.xg && m.stats.xg[0] != null) ? Number(m.stats.xg[0]) : Number(m.hs);
+      var xgA = (m.stats && m.stats.xg && m.stats.xg[1] != null) ? Number(m.stats.xg[1]) : Number(m.as);
+      var lh = Math.max(0.15, Math.min(4.8, xgH));
+      var la = Math.max(0.15, Math.min(4.8, xgA));
+      var pH = 0, pD = 0, pA = 0, tot = 0;
+      for (var x = 0; x <= 6; x++) {
+        for (var y = 0; y <= 6; y++) {
+          var p = poissonPMF(lh, x) * poissonPMF(la, y);
+          tot += p;
+          if (x > y) pH += p; else if (x === y) pD += p; else pA += p;
+        }
+      }
+      var xPtsH = (pH / tot) * 3 + (pD / tot);
+      var xPtsA = (pA / tot) * 3 + (pD / tot);
+      var actH = m.hs > m.as ? 3 : (m.hs === m.as ? 1 : 0);
+      var actA = m.as > m.hs ? 3 : (m.hs === m.as ? 1 : 0);
+
+      [[m.home, actH, xPtsH, m.hs, m.as, xgH, xgA], [m.away, actA, xPtsA, m.as, m.hs, xgA, xgH]].forEach(function (row) {
+        var c = row[0];
+        if (!DATA.clubs[c]) return;
+        if (!map[c]) map[c] = { code: c, p: 0, pts: 0, xPts: 0, gf: 0, ga: 0, xg: 0, xga: 0 };
+        map[c].p++; map[c].pts += row[1]; map[c].xPts += row[2];
+        map[c].gf += row[3]; map[c].ga += row[4]; map[c].xg += row[5]; map[c].xga += row[6];
+      });
+    });
+
+    var rows = Object.keys(map).map(function (c) {
+      var r = map[c];
+      r.delta = r.pts - r.xPts;
+      r.xGd = r.xg - r.xga;
+      return r;
+    });
+    rows.sort(function (u, v) { return (v.xPts - u.xPts) || (v.xGd - u.xGd); });
+    return rows;
+  }
+
+  /* Real Head-to-Head Past Meetings from completed dataset */
+  function getHeadToHeadHistory(homeCode, awayCode) {
+    var list = getPastMatches().filter(function (m) {
+      return (m.home === homeCode && m.away === awayCode) || (m.home === awayCode && m.away === homeCode);
+    });
+    list.sort(function (u, v) { return v.date.localeCompare(u.date); });
+    var hWins = 0, aWins = 0, draws = 0, hGoals = 0, aGoals = 0;
+    list.forEach(function (m) {
+      var isSame = m.home === homeCode;
+      var hg = isSame ? m.hs : m.as;
+      var ag = isSame ? m.as : m.hs;
+      hGoals += hg; aGoals += ag;
+      if (hg > ag) hWins++; else if (ag > hg) aWins++; else draws++;
+    });
+    return { matches: list, hWins: hWins, aWins: aWins, draws: draws, hGoals: hGoals, aGoals: aGoals };
   }
 
   function computeAnalyticalTable(comp, overrides) {
@@ -502,13 +714,12 @@
 
     var rows = Object.keys(map).map(function (c) {
       var r = map[c];
-      var projPts = r.pts + r.xPtsRem;
-      var projGf = r.gf + r.xGfRem;
-      var projGa = r.ga + r.xGaRem;
       return {
         code: r.code, currP: r.p, projP: r.p + r.remGames,
-        currPts: r.pts, projPts: projPts, projGf: projGf, projGa: projGa,
-        projGd: projGf - projGa, baseRank: 0, remGames: r.remGames, xPtsRem: r.xPtsRem
+        currPts: r.pts, projPts: r.pts + r.xPtsRem,
+        projGf: r.gf + r.xGfRem, projGa: r.ga + r.xGaRem,
+        projGd: (r.gf + r.xGfRem) - (r.ga + r.xGaRem),
+        baseRank: 0, remGames: r.remGames, xPtsRem: r.xPtsRem
       };
     });
 
@@ -695,7 +906,8 @@
       var fdr = winP >= 0.68 ? 1 : (winP >= 0.54 ? 2 : (winP >= 0.39 ? 3 : (winP >= 0.26 ? 4 : 5)));
       return {
         id: f.id, comp: f.comp, round: f.round, roundLabel: formatRoundLabel(f.comp, f.round),
-        date: f.date, isHome: isHome, oppCode: oppCode, oppName: opp.name,
+        date: f.date, timeIST: f.timeIST || "01:30", venue: f.venue || "",
+        isHome: isHome, oppCode: oppCode, oppName: opp.name,
         winProb: winP, expPts: winP * 3 + pred.pDraw, fdr: fdr
       };
     });
@@ -704,8 +916,13 @@
   window.PitchIQEngine = {
     predictMatch: predictMatch,
     computeAnalyticalTable: computeAnalyticalTable,
+    computeExpectedJusticeTable: computeExpectedJusticeTable,
+    getHeadToHeadHistory: getHeadToHeadHistory,
     runMonteCarloAsync: runMonteCarloAsync,
     evaluateBacktest: evaluateBacktest,
+    optimizeEnsemble: optimizeEnsemble,
+    getTunedParams: getTunedParams,
+    resetTunedParams: resetTunedParams,
     invalidateCache: invalidateCache,
     formatRoundLabel: formatRoundLabel,
     formatKickoff: formatKickoff,

@@ -358,6 +358,7 @@
     pmClub: "ALL",
     pmSearch: "",
     pmSort: "date",
+    pmFavOnly: false,
     pmPage: 1,
     pmPageSize: 15,
     selectedMatchId: FM.pastMatches[0] ? FM.pastMatches[0].id : null,
@@ -372,6 +373,8 @@
     plClub: "ALL",
     plSearch: "",
     plSort: "rating",
+    plFavOnly: false,
+    plAwardsOpen: false,
     selectedPlayerId: FM.players[0] ? FM.players[0].id : null,
     comparePlayerId: "",
     plHeatLayer: "all",
@@ -415,6 +418,7 @@
     var list = FM.pastMatches.filter(function (m) {
       if (fmState.pmComp !== "ALL" && m.comp !== fmState.pmComp) return false;
       if (fmState.pmClub !== "ALL" && m.home !== fmState.pmClub && m.away !== fmState.pmClub) return false;
+      if (fmState.pmFavOnly && window.PitchIQV7 && !window.PitchIQV7.isClubFav(m.home) && !window.PitchIQV7.isClubFav(m.away)) return false;
       if (q) {
         var hn = (DATA.clubs[m.home] ? DATA.clubs[m.home].name : m.home).toLowerCase();
         var an = (DATA.clubs[m.away] ? DATA.clubs[m.away].name : m.away).toLowerCase();
@@ -683,7 +687,17 @@
           }).join("") +
         '</tbody></table></div>';
     } else if (fmState.pmTab === "lineups") {
-      tabHtml = buildFormationPitchHTML(m);
+      var lMode = (window.PitchIQV8 && window.PitchIQV8.getLineupMode) ? window.PitchIQV8.getLineupMode() : "formation";
+      tabHtml =
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">' +
+          '<div class="pill-row">' +
+            '<button class="pill' + (lMode === "formation" ? ' active' : '') + '" data-lmode="formation">Formation Pitch</button>' +
+            '<button class="pill' + (lMode === "network" ? ' active' : '') + '" data-lmode="network">Passing Network</button>' +
+          '</div>' +
+        '</div>' +
+        (lMode === "network" && window.PitchIQV8 && window.PitchIQV8.buildPassingNetworkSVG
+          ? window.PitchIQV8.buildPassingNetworkSVG(m)
+          : buildFormationPitchHTML(m));
     } else if (fmState.pmTab === "heatmap") {
       var targetOptions =
         '<option value="home"' + (fmState.pmHeatTarget === "home" ? ' selected' : '') + '>' + esc(h.name) + ' — Team Shape Heatmap</option>' +
@@ -709,7 +723,7 @@
       '<div class="card">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">' +
           '<div>' + compTag(m.comp) + ' <span style="font-size:11.5px;color:var(--text-muted);">' + esc(window.PitchIQEngine && window.PitchIQEngine.formatRoundLabel ? window.PitchIQEngine.formatRoundLabel(m.comp, m.round) : ('Round ' + m.round)) + '</span></div>' +
-          '<span style="font-size:11.5px;color:var(--text-muted);">' + esc(m.date) + ' &bull; ' + esc(m.venue) + '</span>' +
+          '<div style="display:flex;align-items:center;gap:6px;"><span style="font-size:11.5px;color:var(--text-muted);">' + esc(m.date) + ' &bull; ' + esc(m.venue) + '</span><button id="pm-share-btn" class="mini-btn">Share Card</button></div>' +
         '</div>' +
         '<div class="hero-match">' +
           '<div class="hero-club">' + shield(m.home, 46) + '<strong>' + esc(h.name) + '</strong><span>xG ' + m.stats.xg[0].toFixed(2) + '</span></div>' +
@@ -732,7 +746,16 @@
         renderPastInspector();
       });
     });
+    box.querySelectorAll("[data-lmode]").forEach(function (lm) {
+      lm.addEventListener("click", function () {
+        if (window.PitchIQV8 && window.PitchIQV8.setLineupMode) {
+          window.PitchIQV8.setLineupMode(lm.getAttribute("data-lmode"));
+          renderPastInspector();
+        }
+      });
+    });
 
+    var pmSh = document.getElementById("pm-share-btn"); if (pmSh) pmSh.addEventListener("click", function () { if (window.PitchIQV7) window.PitchIQV7.sharePastMatchCard(m); });
     box.querySelectorAll("[data-jump-player]").forEach(function (el) {
       el.addEventListener("click", function () {
         openPlayer(el.getAttribute("data-jump-player"));
@@ -816,6 +839,7 @@
       if (fmState.plComp !== "ALL" && p.comps.indexOf(fmState.plComp) < 0) return false;
       if (fmState.plPos !== "ALL" && p.pos !== fmState.plPos) return false;
       if (fmState.plClub !== "ALL" && p.club !== fmState.plClub) return false;
+      if (fmState.plFavOnly && window.PitchIQV7 && !window.PitchIQV7.isPlayerFav(p.id) && !window.PitchIQV7.isClubFav(p.club)) return false;
       if (q) {
         var cn = (DATA.clubs[p.club] ? DATA.clubs[p.club].name : p.club).toLowerCase();
         if (p.name.toLowerCase().indexOf(q) < 0 && cn.indexOf(q) < 0 && p.role.toLowerCase().indexOf(q) < 0 && p.nat.toLowerCase().indexOf(q) < 0) return false;
@@ -985,7 +1009,7 @@
           '</div>' +
           '<div style="text-align:right;">' +
             '<div style="font-size:10px;text-transform:uppercase;color:var(--text-muted);font-weight:700;">Season Rating</div>' +
-            '<span class="fm-rating fm-rating-lg ' + ratingClass(p.rating) + '" style="margin-top:3px;">' + p.rating.toFixed(2) + '</span>' +
+            '<span class="fm-rating fm-rating-lg ' + ratingClass(p.rating) + '" style="margin-top:3px;">' + p.rating.toFixed(2) + '</span><div style="display:flex;gap:5px;justify-content:flex-end;margin-top:6px;"><button id="pl-star-btn" class="star-btn' + (window.PitchIQV7 && window.PitchIQV7.isPlayerFav(p.id) ? ' active' : '') + '">&#9733;</button><button id="pl-share-btn" class="mini-btn">Share Card</button></div>' +
           '</div>' +
         '</div>' +
 
@@ -1078,6 +1102,8 @@
       HeatmapEngine.downloadPNG(document.getElementById("pl-heat-canvas"), p.id + "-heatmap.png");
     });
 
+    var psb = document.getElementById("pl-star-btn"); if (psb) psb.addEventListener("click", function () { if (window.PitchIQV7) { window.PitchIQV7.toggleFavPlayer(p.id); renderPlayersList(); renderPlayerInspector(); } });
+    var psh = document.getElementById("pl-share-btn"); if (psh) psh.addEventListener("click", function () { if (window.PitchIQV7) window.PitchIQV7.sharePlayerCard(p); });
     var cmpSel = document.getElementById("pl-cmp-select");
     if (cmpSel) cmpSel.addEventListener("change", function (e) {
       fmState.comparePlayerId = e.target.value;
@@ -1177,6 +1203,30 @@
     if (plClub) plClub.addEventListener("change", function (e) { fmState.plClub = e.target.value; renderPlayersList(); });
     var plSort = document.getElementById("pl-sort");
     if (plSort) plSort.addEventListener("change", function (e) { fmState.plSort = e.target.value; renderPlayersList(); });
+    var pmFav = document.getElementById("pm-fav-btn");
+    if (pmFav) pmFav.addEventListener("click", function () {
+      fmState.pmFavOnly = !fmState.pmFavOnly; fmState.pmPage = 1;
+      pmFav.classList.toggle("active", fmState.pmFavOnly); renderPastList();
+    });
+    var plFav = document.getElementById("pl-fav-btn");
+    if (plFav) plFav.addEventListener("click", function () {
+      fmState.plFavOnly = !fmState.plFavOnly;
+      plFav.classList.toggle("active", fmState.plFavOnly); renderPlayersList();
+    });
+    var awBtn = document.getElementById("pl-awards-toggle");
+    if (awBtn) awBtn.addEventListener("click", function () {
+      fmState.plAwardsOpen = !fmState.plAwardsOpen;
+      awBtn.classList.toggle("active", fmState.plAwardsOpen);
+      var awWrap = document.getElementById("player-awards-wrap");
+      var plList = document.getElementById("pl-list");
+      if (fmState.plAwardsOpen) {
+        if (awWrap) { awWrap.style.display = "block"; if (window.PitchIQV7) window.PitchIQV7.renderPlayerAwardsAndXI(awWrap); }
+        if (plList) plList.style.display = "none";
+      } else {
+        if (awWrap) awWrap.style.display = "none";
+        if (plList) plList.style.display = "block";
+      }
+    });
   }
 
   document.addEventListener("DOMContentLoaded", bindEvents);
