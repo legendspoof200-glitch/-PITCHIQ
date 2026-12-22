@@ -56,7 +56,7 @@
     "roma": "ROM", "as roma": "ROM", "lens": "LEN", "rc lens": "LEN", "psv": "PSV",
     "psv eindhoven": "PSV", "slavia prague": "SLA", "sk slavia prague": "SLA",
     "aek athens": "AEK", "feyenoord": "FEY", "sabah": "SAB", "sabah fk": "SAB",
-    "slovan bratislava": "SLB", "sk slovan bratislava": "SLB", "bayer leverkusen": "LEV", "bayer 04 leverkusen": "LEV", "eintracht frankfurt": "FRA", "ac milan": "MIL", "milan": "MIL", "juventus": "JUV", "atalanta": "ATA", "as monaco": "MON", "marseille": "OM", "olympique de marseille": "OM", "lyon": "OL", "olympique lyonnais": "OL"
+    "slovan bratislava": "SLB", "sk slovan bratislava": "SLB", "bayer leverkusen": "B04", "bayer 04 leverkusen": "B04", "eintracht frankfurt": "FRA", "ac milan": "MIL", "milan": "MIL", "juventus": "JUV", "atalanta": "ATA", "as monaco": "MON", "marseille": "OM", "olympique de marseille": "OM", "lyon": "OL", "olympique lyonnais": "OL"
   };
 
   function foldText(str) {

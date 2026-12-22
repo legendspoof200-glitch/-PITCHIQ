@@ -73,7 +73,7 @@ NAME_ALIASES = {
     "porto": "POR", "fc porto": "POR", "stuttgart": "STU", "vfb stuttgart": "STU",
     "sabah": "SAB", "sabah fk": "SAB", "viking": "VIK", "viking fk": "VIK",
     "aek athens": "AEK", "feyenoord": "FEY", "club brugge": "BRU", "galatasaray": "GAL",
-    "lask": "LAS", "bayer leverkusen": "LEV", "bayer 04 leverkusen": "LEV", "eintracht frankfurt": "FRA", "frankfurt": "FRA", "ac milan": "MIL", "milan": "MIL", "juventus": "JUV", "atalanta": "ATA", "as monaco": "MON", "monaco": "MON", "marseille": "OM", "olympique de marseille": "OM", "lyon": "OL", "olympique lyonnais": "OL",
+    "lask": "LAS", "bayer leverkusen": "B04", "bayer 04 leverkusen": "B04", "eintracht frankfurt": "FRA", "frankfurt": "FRA", "ac milan": "MIL", "milan": "MIL", "juventus": "JUV", "atalanta": "ATA", "as monaco": "MON", "monaco": "MON", "marseille": "OM", "olympique de marseille": "OM", "lyon": "OL", "olympique lyonnais": "OL",
 }
 
 
