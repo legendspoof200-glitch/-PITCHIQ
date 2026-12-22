@@ -98,9 +98,20 @@
   }
 
   function compBadge(comp) {
-    if (comp === "PL") return '<span class="tag tag-pl">Premier League</span>';
-    if (comp === "LL") return '<span class="tag tag-ll">La Liga</span>';
-    return '<span class="tag tag-ucl">Champions League</span>';
+    var labels = {
+      PL: ["tag-pl", "Premier League"],
+      LL: ["tag-ll", "La Liga"],
+      BL: ["tag-bl", "Bundesliga"],
+      SA: ["tag-sa", "Serie A"],
+      L1: ["tag-l1", "Ligue 1"],
+      UCL: ["tag-ucl", "Champions League"],
+      UEL: ["tag-uel", "Europa League"],
+      FAC: ["tag-cup", "FA Cup"],
+      CDR: ["tag-cup", "Copa del Rey"],
+      EFL: ["tag-cup", "Carabao Cup"]
+    };
+    var hit = labels[comp] || ["tag-ucl", comp || "Match"];
+    return '<span class="tag ' + hit[0] + '">' + hit[1] + '</span>';
   }
 
   function roundLabel(comp, r) {
@@ -704,7 +715,7 @@
       '<div class="card">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">' +
           '<div>' + compBadge(fx.comp) + ' <span style="font-size:11.5px;color:var(--text-muted);">' + esc(roundLabel(fx.comp, fx.round)) + (fx.leg ? (' &bull; Leg ' + fx.leg) : '') + '</span></div>' +
-          '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span style="font-size:11.5px;color:var(--text-muted);">' + esc(ko.dateLabel) + ' &bull; ' + esc(ko.timeLabel) + '</span><button id="insp-ics-btn" class="mini-btn" title="Download calendar invite">.ics</button><button id="insp-share-btn" class="mini-btn" title="Download shareable PNG card">Share Card</button></div>' +
+          '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span style="font-size:11.5px;color:var(--text-muted);">' + esc(ko.dateLabel) + ' &bull; ' + esc(ko.timeLabel) + '</span><button id="insp-ics-btn" class="mini-btn" title="Download calendar invite">.ics</button><button id="insp-copy-btn" class="mini-btn" title="Copy match summary text">Copy</button><button id="insp-share-btn" class="mini-btn" title="Download shareable PNG card">Share</button></div>' +
         '</div>' +
         '<div class="hero-match">' +
           '<div class="hero-club">' + shieldSVG(fx.home, 46) + '<strong>' + esc(h.name) + '</strong><span>Elo ' + h.elo + ' &bull; ' + esc(h.form) + '</span></div>' +
@@ -827,6 +838,13 @@
     });
     var v9SR = document.getElementById("v9-sim-rerun");
     if (v9SR) v9SR.addEventListener("click", function () { renderInspector(); });
+    var cpB = document.getElementById("insp-copy-btn");
+    if (cpB) cpB.addEventListener("click", function () {
+      var txt = h.name + " vs " + a.name + " (" + fx.comp + " " + roundLabel(fx.comp, fx.round) + ", " + ko.dateLabel + ") | Forecast: " + pred.pickLabel + " (" + pct(pred.confidence, 0) + ") | xG " + pred.lh.toFixed(2) + "-" + pred.la.toFixed(2) + " | Top Score: " + pred.topScore.label;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(function () { if (window.PitchIQV8) window.PitchIQV8.toast("Prediction copied to clipboard", "ok"); }).catch(function () {});
+      }
+    });
     var shB = document.getElementById("insp-share-btn");
     if (shB) shB.addEventListener("click", function () { if (window.PitchIQV7) window.PitchIQV7.shareMatchCard(fx.home, fx.away, pred, (fx.comp === "UCL" ? "Champions League" : (fx.comp === "PL" ? "Premier League" : "La Liga")) + " • " + roundLabel(fx.comp, fx.round) + " • " + ko.dateLabel); });
   }

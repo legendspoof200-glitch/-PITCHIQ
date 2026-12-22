@@ -82,12 +82,19 @@
 
   function formatRoundLabel(comp, round) {
     var r = Number(round || 0);
-    if (comp === "UCL") {
+    if (comp === "UCL" || comp === "UEL") {
       if (r === 9) return "Knockout Play-offs";
       if (r === 10) return "Round of 16";
       if (r === 11) return "Quarter-finals";
       if (r === 12) return "Semi-finals";
       if (r === 13) return "Final";
+    }
+    if (comp === "FAC" || comp === "CDR" || comp === "EFL") {
+      if (r === 16) return "Round of 16";
+      if (r === 11) return "Quarter-final";
+      if (r === 12) return "Semi-final";
+      if (r === 13) return "Final";
+      return "Cup Round " + r;
     }
     return "Round " + r;
   }
@@ -220,7 +227,10 @@
   }
 
   function chooseRho(comp, isKnockout) {
-    if (comp === "UCL") return isKnockout ? -0.14 : -0.08;
+    if (comp === "UCL" || comp === "UEL") return isKnockout ? -0.14 : -0.09;
+    if (comp === "FAC" || comp === "CDR" || comp === "EFL") return -0.14;
+    if (comp === "BL") return -0.09;
+    if (comp === "SA") return -0.13;
     if (comp === "PL") return -0.13;
     return -0.11;
   }

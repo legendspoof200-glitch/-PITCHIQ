@@ -5,7 +5,7 @@ exports.handler = async function (event) {
   const league = (qs.league || "eng.1").replace(/[^a-z0-9.]/gi, "");
   const dates = (qs.dates || "").replace(/[^0-9-]/g, "");
   const eventId = (qs.event || "").replace(/[^0-9]/g, "");
-  const allowed = ["eng.1", "esp.1", "uefa.champions"];
+  const allowed = ["eng.1", "esp.1", "ger.1", "ita.1", "fra.1", "uefa.champions", "uefa.europa", "eng.fa", "esp.copa_del_rey", "eng.league_cup"];
   if (!allowed.includes(league)) {
     return { statusCode: 400, body: JSON.stringify({ error: "Unsupported league" }) };
   }

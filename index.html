@@ -22,7 +22,7 @@
       <div class="brand-mark">PQ</div>
       <div class="brand-text">
         <strong>PitchIQ</strong>
-        <span>Match Intelligence v9</span>
+        <span>Match Intelligence v10</span>
       </div>
     </div>
 
@@ -149,7 +149,7 @@
 
   <div class="status-strip">
     <div><span class="status-dot"></span><span id="live-status-summary"><strong>Grounded 22 December 2026</strong> &bull; 66 Clubs &bull; 464 Upcoming &bull; 87 Past Matches &bull; 61 Profiled Players</span></div>
-    <div>Engine v3 Ensemble &bull; Clean Suite v9</div>
+    <div>Engine v3 &bull; 10 Competitions &bull; v10</div>
   </div>
 
   <main class="container">
@@ -157,11 +157,11 @@
     <section id="view-matches" class="view-section active">
       <div class="v9-ribbon">
         <div class="v9-ribbon-stats">
-          <span><strong id="kpi-rem-fixtures">464</strong> upcoming</span>
+          <span><strong id="kpi-rem-fixtures">490</strong> upcoming</span>
           <span class="v9-dot">&bull;</span>
-          <span><strong>66</strong> clubs</span>
+          <span><strong>73</strong> clubs</span>
           <span class="v9-dot">&bull;</span>
-          <span id="match-count-label" style="color:var(--text-muted);">464 fixtures matching</span>
+          <span id="match-count-label" style="color:var(--text-muted);">490 fixtures matching</span>
         </div>
         <div class="v9-ribbon-actions">
           <button class="v9-chip-toggle" data-m-drawer="insights">Insights</button>
@@ -185,7 +185,14 @@
                 <button class="pill active" data-comp-pill="ALL">All</button>
                 <button class="pill" data-comp-pill="PL">PL</button>
                 <button class="pill" data-comp-pill="LL">La Liga</button>
+                <button class="pill" data-comp-pill="BL">Bundesliga</button>
+                <button class="pill" data-comp-pill="SA">Serie A</button>
+                <button class="pill" data-comp-pill="L1">Ligue 1</button>
                 <button class="pill" data-comp-pill="UCL">UCL</button>
+                <button class="pill" data-comp-pill="UEL">UEL</button>
+                <button class="pill" data-comp-pill="FAC">FA Cup</button>
+                <button class="pill" data-comp-pill="CDR">Copa del Rey</button>
+                <button class="pill" data-comp-pill="EFL">Carabao Cup</button>
               </div>
               <div class="v9-filter-right">
                 <input id="filter-search" class="input v9-search" type="search" placeholder="Search club or stadium...">
@@ -332,6 +339,9 @@
           <div class="pill-row">
             <button class="pill active" data-sim-comp="PL">Premier League</button>
             <button class="pill" data-sim-comp="LL">La Liga</button>
+            <button class="pill" data-sim-comp="BL">Bundesliga</button>
+            <button class="pill" data-sim-comp="SA">Serie A</button>
+            <button class="pill" data-sim-comp="L1">Ligue 1</button>
             <button class="pill" data-sim-comp="UCL">UEFA Champions League</button>
           </div>
           <div class="pill-row">
@@ -788,5 +798,14 @@
   <script src="./js/v8-features.js"></script>
   <script src="./js/v9-features.js"></script>
   <script src="./js/app.js"></script>
+  <button id="pq-top-btn" class="pq-top-btn" title="Back to top" aria-label="Back to top">&uarr;</button>
+  <script>
+    (function(){
+      var b = document.getElementById("pq-top-btn");
+      if(!b) return;
+      window.addEventListener("scroll", function(){ b.classList.toggle("show", window.scrollY > 360); }, { passive: true });
+      b.addEventListener("click", function(){ window.scrollTo({ top: 0, behavior: "smooth" }); });
+    })();
+  </script>
 </body>
 </html>

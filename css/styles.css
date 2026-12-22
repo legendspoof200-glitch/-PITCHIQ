@@ -2211,3 +2211,49 @@ table.data-table tr:hover td { background: var(--bg-hover); }
   .v9-filter-right { min-width: 100%; justify-content: flex-start; }
   .v9-search { max-width: none; flex: 1; }
 }
+
+
+/* ==================== PITCHIQ V10 — NEW LEAGUES, CUPS & QOL ==================== */
+.tag-bl  { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
+.tag-sa  { background: rgba(6, 182, 212, 0.18); color: #67e8f9; }
+.tag-l1  { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
+.tag-uel { background: rgba(249, 115, 22, 0.18); color: #fdba74; }
+.tag-cup { background: rgba(236, 72, 153, 0.18); color: #f9a8d4; }
+[data-theme="daylight"] .tag-bl  { color: #b91c1c; }
+[data-theme="daylight"] .tag-sa  { color: #0e7490; }
+[data-theme="daylight"] .tag-l1  { color: #047857; }
+[data-theme="daylight"] .tag-uel { color: #c2410c; }
+[data-theme="daylight"] .tag-cup { color: #be185d; }
+
+.pq-top-btn {
+  position: fixed;
+  right: 20px;
+  bottom: 22px;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px);
+  transition: all 0.18s ease;
+  z-index: 60;
+}
+.pq-top-btn.show {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+.pq-top-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+@media (max-width: 680px) {
+  .pq-top-btn { bottom: 68px; right: 14px; }
+}
