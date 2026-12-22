@@ -1,0 +1,17 @@
+{
+  "name": "PitchIQ \u2014 Football Match Predictor",
+  "short_name": "PitchIQ",
+  "description": "Dixon-Coles Poisson + Elo Football Match Predictor & 2026-27 Season Simulator",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b0e14",
+  "theme_color": "#0b0e14",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

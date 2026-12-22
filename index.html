@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="obsidian">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PitchIQ — Football Match Predictor &amp; 2026–27 Season Analytics</title>
+  <meta name="description" content="Broadcast-grade football match predictor featuring all 466 remaining 2026-27 Premier League, La Liga, and UEFA Champions League fixtures with Dixon-Coles Poisson probabilities, Elo ratings, and Monte Carlo table simulations.">
+  <meta property="og:title" content="PitchIQ — Football Match Predictor">
+  <meta property="og:description" content="Dixon-Coles Poisson + Elo match predictor, 6x6 scoreline heatmaps, value edge calculator, and Monte Carlo final table simulator for Premier League, La Liga, and UEFA Champions League.">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#0b0e14">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand" id="brand-home" role="button" tabindex="0" aria-label="PitchIQ Home">
+      <div class="brand-mark">PQ</div>
+      <div class="brand-text">
+        <strong>PitchIQ</strong>
+        <span>2026–27 Match Intelligence</span>
+      </div>
+    </div>
+
+    <nav class="main-nav" aria-label="Primary">
+      <button class="nav-btn active" data-view="matches">Matches &amp; Predictions</button>
+      <button class="nav-btn" data-view="past">Past Match Analysis</button>
+      <button class="nav-btn" data-view="players">Player Stats &amp; Heatmaps</button>
+      <button class="nav-btn" data-view="table">Final Table Simulator</button>
+      <button class="nav-btn" data-view="clubs">Club Hub</button>
+      <button class="nav-btn" data-view="value">Value Edge</button>
+      <button class="nav-btn" data-view="h2h">Head-to-Head Lab</button>
+    </nav>
+
+    <div class="topbar-controls">
+      <select id="theme-select" class="ctrl-select" aria-label="Theme">
+        <option value="obsidian">Obsidian Dark</option>
+        <option value="emerald">Pitch Emerald</option>
+        <option value="daylight">Daylight Clean</option>
+      </select>
+      <select id="tz-select" class="ctrl-select" aria-label="Timezone">
+        <option value="IST">IST (UTC+5:30)</option>
+        <option value="GMT">GMT (UTC+0)</option>
+        <option value="CET">CET (UTC+1)</option>
+        <option value="EST">EST (UTC-5)</option>
+      </select>
+      <select id="odds-select" class="ctrl-select" aria-label="Odds Format">
+        <option value="decimal">Decimal</option>
+        <option value="fractional">Fractional</option>
+        <option value="american">American</option>
+      </select>
+      <button id="open-cmd-btn" class="icon-btn" title="Search clubs and pages">Search <span class="kbd">Ctrl+K</span></button>
+      <button id="open-api-btn" class="icon-btn" title="Continuous Live Sync &amp; Data Feeder"><span class="status-dot" style="margin-right:0;"></span>Live Sync &amp; Feed</button>
+      <button id="open-slip-btn" class="icon-btn" title="Accumulator Slip">Slip <span class="badge-count" id="slip-count">0</span></button>
+    </div>
+  </header>
+
+  <div class="status-strip">
+    <div><span class="status-dot"></span><span id="live-status-summary"><strong>Grounded 22 December 2026</strong> &bull; 66 Clubs &bull; 464 Upcoming &bull; 87 Past Matches &bull; 61 Profiled Players</span></div>
+    <div>Model: Dixon-Coles Adjusted Poisson (&rho; = &minus;0.11) + Elo &bull; FotMob Analysis &amp; Thermal Heatmaps &bull; Offline-ready</div>
+  </div>
+
+  <main class="container">
+    <!-- VIEW 1: MATCHES & PREDICTIONS -->
+    <section id="view-matches" class="view-section active">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Remaining Fixtures</div>
+          <div class="kpi-value" id="kpi-rem-fixtures">464</div>
+          <div class="kpi-sub">220 Premier League &bull; 208 La Liga &bull; 36 Champions League</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Verified Clubs</div>
+          <div class="kpi-value">66</div>
+          <div class="kpi-sub">Empirical Bayes + European overlap blend</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Filtered Matches</div>
+          <div class="kpi-value" id="match-count-label">464 fixtures matching</div>
+          <div class="kpi-sub">Click any card to inspect full markets</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Engine Mode</div>
+          <div class="kpi-value" style="color:var(--win);">Live Local</div>
+          <div class="kpi-sub">Optional FastAPI backend hook included</div>
+        </div>
+      </div>
+
+      <div id="spotlight-strip" class="spotlight-strip"></div>
+
+      <div class="matches-layout">
+        <div>
+          <div class="card filter-bar">
+            <div class="pill-row">
+              <button class="pill active" data-comp-pill="ALL">All Competitions</button>
+              <button class="pill" data-comp-pill="PL">Premier League (220)</button>
+              <button class="pill" data-comp-pill="LL">La Liga (208)</button>
+              <button class="pill" data-comp-pill="UCL">Champions League (36)</button>
+            </div>
+            <div class="pill-row">
+              <button class="pill sig active" data-sig-pill="ALL">All Signals</button>
+              <button class="pill sig" data-sig-pill="HIGH">High Confidence (&ge;62%)</button>
+              <button class="pill sig" data-sig-pill="BTTS">Both Score (&ge;56%)</button>
+              <button class="pill sig" data-sig-pill="OVER25">Over 2.5 Goals (&ge;60%)</button>
+              <button class="pill sig" data-sig-pill="UPSET">Upset Alert</button>
+            </div>
+            <div class="filter-controls">
+              <input id="filter-search" class="input" type="search" placeholder="Search club, code, or stadium...">
+              <select id="filter-club" class="select"><option value="ALL">All Clubs</option></select>
+              <select id="filter-month" class="select"><option value="ALL">All Months</option></select>
+              <select id="filter-round" class="select"><option value="ALL">All Matchweeks / Days</option></select>
+            </div>
+          </div>
+
+          <div id="fixture-list" class="fixture-list"></div>
+          <div id="fixture-pagination" class="pagination"></div>
+        </div>
+
+        <aside id="match-inspector" class="inspector-sticky"></aside>
+      </div>
+    </section>
+
+    <!-- VIEW 1B: PAST MATCH ANALYSIS (FOTMOB MATCH CENTRE) -->
+    <section id="view-past" class="view-section">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Analyzed Past Matches</div>
+          <div class="kpi-value" id="pm-count-kpi">87</div>
+          <div class="kpi-sub">Verified 2026–27 completed match logs</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Match Centre Modules</div>
+          <div class="kpi-value">5 Tabs</div>
+          <div class="kpi-sub">Momentum &bull; Stats &bull; Shot Map &bull; Lineups &bull; Heatmaps</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Highest Match Rating</div>
+          <div class="kpi-value" style="color:var(--win);">9.3</div>
+          <div class="kpi-sub">Kylian Mbapp&eacute; vs Deportivo (2G, 1A)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Heatmap Engine</div>
+          <div class="kpi-value" style="color:var(--accent);">Thermal Canvas</div>
+          <div class="kpi-sub">Team shapes, player zones &amp; PNG export</div>
+        </div>
+      </div>
+
+      <div class="matches-layout">
+        <div>
+          <div class="card filter-bar">
+            <div class="pill-row">
+              <button class="pill active" data-pm-comp="ALL">All Competitions</button>
+              <button class="pill" data-pm-comp="PL">Premier League</button>
+              <button class="pill" data-pm-comp="LL">La Liga</button>
+              <button class="pill" data-pm-comp="UCL">Champions League</button>
+            </div>
+            <div class="filter-controls" style="grid-template-columns:1.6fr 1fr 1fr;">
+              <input id="pm-search" class="input" type="search" placeholder="Search club, player of the match, or venue...">
+              <select id="pm-club-filter" class="select"><option value="ALL">All Clubs</option></select>
+              <select id="pm-sort" class="select">
+                <option value="date">Sort: Most Recent</option>
+                <option value="goals">Sort: Most Goals</option>
+                <option value="rating">Sort: Highest MOTM Rating</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="pm-list" class="fixture-list"></div>
+          <div id="pm-pagination" class="pagination"></div>
+        </div>
+
+        <aside id="pm-inspector" class="inspector-sticky"></aside>
+      </div>
+    </section>
+
+    <!-- VIEW 1C: PLAYER STATS & THERMAL HEATMAP STUDIO -->
+    <section id="view-players" class="view-section">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Profiled Players</div>
+          <div class="kpi-value" id="pl-count-kpi">61</div>
+          <div class="kpi-sub">Premier League, La Liga &amp; Champions League leaders</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Top Season Scorer</div>
+          <div class="kpi-value" style="color:var(--win);">Raphinha</div>
+          <div class="kpi-sub">29 total goals (24 La Liga + 5 Champions League)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Top Assist Leader</div>
+          <div class="kpi-value" style="color:var(--accent);">Lamine Yamal</div>
+          <div class="kpi-sub">15 total assists (11 La Liga + 4 Champions League)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Tactical Heatmap Studio</div>
+          <div class="kpi-value">4 Layers</div>
+          <div class="kpi-sub">All Touches &bull; Attacking &bull; Progression &bull; Defensive</div>
+        </div>
+      </div>
+
+      <div class="matches-layout">
+        <div>
+          <div class="card filter-bar">
+            <div class="pill-row">
+              <button class="pill active" data-pl-comp="ALL">All Competitions</button>
+              <button class="pill" data-pl-comp="PL">Premier League</button>
+              <button class="pill" data-pl-comp="LL">La Liga</button>
+              <button class="pill" data-pl-comp="UCL">Champions League</button>
+            </div>
+            <div class="pill-row">
+              <button class="pill sig active" data-pl-pos="ALL">All Positions</button>
+              <button class="pill sig" data-pl-pos="FW">Forwards</button>
+              <button class="pill sig" data-pl-pos="MID">Midfielders</button>
+              <button class="pill sig" data-pl-pos="DEF">Defenders</button>
+              <button class="pill sig" data-pl-pos="GK">Goalkeepers</button>
+            </div>
+            <div class="filter-controls" style="grid-template-columns:1.5fr 1fr 1.1fr;">
+              <input id="pl-search" class="input" type="search" placeholder="Search player, club, role, or nationality...">
+              <select id="pl-club-filter" class="select"><option value="ALL">All Clubs</option></select>
+              <select id="pl-sort" class="select">
+                <option value="rating">Sort: FotMob Rating</option>
+                <option value="goals">Sort: Goals</option>
+                <option value="assists">Sort: Assists</option>
+                <option value="ga">Sort: Goals + Assists</option>
+                <option value="xg">Sort: Expected Goals (xG)</option>
+                <option value="keyPasses90">Sort: Key Passes / 90</option>
+                <option value="shots90">Sort: Shots / 90</option>
+                <option value="passAcc">Sort: Pass Accuracy %</option>
+                <option value="defActions90">Sort: Defensive Actions / 90</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="pl-list"></div>
+        </div>
+
+        <aside id="pl-inspector" class="inspector-sticky"></aside>
+      </div>
+    </section>
+
+    <!-- VIEW 2: FINAL TABLE SIMULATOR -->
+    <section id="view-table" class="view-section">
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-title" style="flex-wrap:wrap;">
+          <span>Projected Final Table Simulator (2026–27)</span>
+          <span id="sim-ov-label" style="font-size:12px;color:var(--win);font-weight:600;">0 custom override(s) active</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+          <div class="pill-row">
+            <button class="pill active" data-sim-comp="PL">Premier League</button>
+            <button class="pill" data-sim-comp="LL">La Liga</button>
+            <button class="pill" data-sim-comp="UCL">UEFA Champions League</button>
+          </div>
+          <div class="pill-row">
+            <button class="pill active" data-sim-mode="analytical">Analytical (Expected Points)</button>
+            <button class="pill" data-sim-mode="monte">Monte Carlo Odds</button>
+            <button class="pill" data-sim-mode="current">Current (22 Dec 2026)</button>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <select id="sim-runs-select" class="ctrl-select" aria-label="Simulation Runs">
+            <option value="100">100 Seasons</option>
+            <option value="500" selected>500 Seasons</option>
+            <option value="1000">1,000 Seasons</option>
+            <option value="2500">2,500 Seasons</option>
+          </select>
+          <button id="btn-run-mc" class="btn-primary">Run Monte Carlo Simulation</button>
+          <button id="btn-auto-mw" class="btn-win">Auto-Simulate Next Round</button>
+          <button id="btn-reset-ov" class="btn-ghost">Reset League Overrides</button>
+          <button id="btn-export-csv" class="btn-ghost">Export CSV</button>
+        </div>
+        <div id="mc-progress-wrap" style="display:none;margin-top:10px;">
+          <div style="font-size:11.5px;color:var(--text-muted);">Simulating randomized full-season fixtures via Poisson sampling...</div>
+          <div class="progress-track"><div id="mc-progress" class="progress-fill"></div></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px;" id="table-chart"></div>
+      <div class="card table-wrap" id="table-output"></div>
+    </section>
+
+    <!-- VIEW 3: CLUB HUB & DEEP ANALYTICS -->
+    <section id="view-clubs" class="view-section">
+      <div class="card" style="margin-bottom:16px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+          <h2 style="margin:0;font-size:17px;">Club Hub &amp; Run-In Analytics</h2>
+          <select id="club-hub-select" class="select" style="max-width:300px;"></select>
+        </div>
+        <div id="club-hub-header" style="display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;"></div>
+      </div>
+
+      <div class="two-col" style="margin-bottom:16px;">
+        <div class="card">
+          <div class="card-title"><span>6-Axis Strength Radar</span></div>
+          <div id="club-radar-wrap"></div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span>Projected Cumulative Points Trajectory</span></div>
+          <div id="club-traj-wrap"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Remaining Fixtures Difficulty Calendar (FDR 1 = Easiest, 5 = Hardest)</span></div>
+        <div id="club-fdr-grid" class="fdr-grid"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: VALUE EDGE & ACCUMULATOR BUILDER -->
+    <section id="view-value" class="view-section">
+      <div class="two-col">
+        <div class="card">
+          <div class="card-title"><span>Expected Value (+EV) &amp; Kelly Criterion Calculator</span></div>
+          <div style="display:grid;gap:10px;margin-bottom:14px;">
+            <div>
+              <label style="font-size:11.5px;color:var(--text-muted);display:block;margin-bottom:4px;">Select Upcoming Fixture</label>
+              <select id="val-fx-select" class="select"></select>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div>
+                <label style="font-size:11.5px;color:var(--text-muted);display:block;margin-bottom:4px;">Market</label>
+                <select id="val-mkt-select" class="select">
+                  <option value="home">Home Win</option>
+                  <option value="draw">Draw</option>
+                  <option value="away">Away Win</option>
+                  <option value="btts">Both Teams to Score</option>
+                  <option value="over25">Over 2.5 Goals</option>
+                  <option value="under25">Under 2.5 Goals</option>
+                </select>
+              </div>
+              <div>
+                <label style="font-size:11.5px;color:var(--text-muted);display:block;margin-bottom:4px;">Bookmaker Decimal Odds</label>
+                <input id="val-odds-inp" class="input" type="number" step="0.05" min="1.05" value="2.10">
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div>
+                <label style="font-size:11.5px;color:var(--text-muted);display:block;margin-bottom:4px;">Bankroll (&#8377;)</label>
+                <input id="val-bank-inp" class="input" type="number" step="100" min="100" value="5000">
+              </div>
+              <div>
+                <label style="font-size:11.5px;color:var(--text-muted);display:block;margin-bottom:4px;">Kelly Fraction</label>
+                <select id="val-kelly-sel" class="select">
+                  <option value="0.25" selected>Quarter Kelly (Conservative)</option>
+                  <option value="0.50">Half Kelly (Balanced)</option>
+                  <option value="1.00">Full Kelly (Aggressive)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div id="val-result-box"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>High-Confidence Safe Treble Candidates</span>
+            <button id="btn-gen-treble" class="btn-win">Build Safe Treble</button>
+          </div>
+          <div id="safe-picks-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 5: HEAD-TO-HEAD LAB -->
+    <section id="view-h2h" class="view-section">
+      <div class="card" style="margin-bottom:16px;">
+        <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:end;">
+          <div>
+            <label style="font-size:11.5px;color:var(--text-muted);display:block;margin-bottom:4px;">Home Club</label>
+            <select id="h2h-home-sel" class="select"></select>
+          </div>
+          <button id="h2h-swap-btn" class="btn-ghost" style="height:36px;">Swap</button>
+          <div>
+            <label style="font-size:11.5px;color:var(--text-muted);display:block;margin-bottom:4px;">Away Club</label>
+            <select id="h2h-away-sel" class="select"></select>
+          </div>
+        </div>
+      </div>
+
+      <div class="two-col" style="margin-bottom:16px;">
+        <div class="card" id="h2h-result-card"></div>
+        <div class="card">
+          <div class="card-title"><span>Tactical &amp; Matchday Modifiers</span></div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+            <input type="checkbox" id="h2h-neutral">
+            <label for="h2h-neutral" style="font-size:12.5px;">Neutral Venue (no home advantage)</label>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+            <div>
+              <label style="font-size:11.5px;color:var(--text-muted);display:block;margin-bottom:4px;">Weather Conditions</label>
+              <select id="h2h-weather" class="select">
+                <option value="clear">Clear Pitch</option>
+                <option value="rain">Heavy Rain (-7% goals)</option>
+                <option value="wind">Strong Wind (-10% goals)</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:11.5px;color:var(--text-muted);display:block;margin-bottom:4px;">Tactical Tempo</label>
+              <select id="h2h-tempo" class="select">
+                <option value="normal">Standard Tempo</option>
+                <option value="cagey">Cagey / Low Block (-13% goals)</option>
+                <option value="high">High Press / Open (+14% goals)</option>
+              </select>
+            </div>
+          </div>
+          <div class="slider-group"><label><span>Home Injury Impact</span><strong id="h2h-hinj-val">0%</strong></label><input id="h2h-hinj" type="range" min="0" max="30" step="2" value="0"></div>
+          <div class="slider-group"><label><span>Away Injury Impact</span><strong id="h2h-ainj-val">0%</strong></label><input id="h2h-ainj" type="range" min="0" max="30" step="2" value="0"></div>
+          <div class="slider-group"><label><span>Home Rest Days</span><strong id="h2h-hrest-val">4 d</strong></label><input id="h2h-hrest" type="range" min="2" max="10" step="1" value="4"></div>
+          <div class="slider-group"><label><span>Away Rest Days</span><strong id="h2h-arest-val">4 d</strong></label><input id="h2h-arest" type="range" min="2" max="10" step="1" value="4"></div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="card-title"><span>Dual Strength Radar Overlay</span></div>
+          <div id="h2h-radar-wrap"></div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span>Live Injury Sensitivity Curve</span></div>
+          <div id="h2h-sens-wrap"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <strong>PitchIQ</strong> &bull; Statistical football modeling platform for informational &amp; analytical use only. Fixtures &amp; standings snapshot: 22 December 2026 (live-sync enabled) (provisional dates may shift for television selections).
+  </footer>
+
+  <!-- Slide-out Accumulator Drawer -->
+  <div id="drawer-backdrop" class="drawer-backdrop"></div>
+  <aside id="slip-drawer" class="drawer" aria-label="Accumulator Slip">
+    <div class="drawer-head">
+      <strong>Accumulator Slip</strong>
+      <button id="close-slip-btn" class="mini-btn">Close</button>
+    </div>
+    <div id="drawer-body" class="drawer-body"></div>
+    <div id="drawer-foot" class="drawer-foot"></div>
+  </aside>
+
+  <!-- Command Palette Modal -->
+  <div id="cmd-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Command Palette">
+    <div class="modal">
+      <div class="modal-head">
+        <input id="cmd-input" class="input" type="search" placeholder="Jump to a club, page, or feature...">
+        <button id="close-cmd-btn" class="mini-btn">Esc</button>
+      </div>
+      <div id="cmd-results" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Continuous Live Sync & Data Feeder Modal -->
+  <div id="api-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Live Sync and Data Feeder">
+    <div class="modal" style="width:min(660px, 95vw);">
+      <div class="modal-head">
+        <strong>Continuous Live Sync &amp; Data Feeder Studio</strong>
+        <button id="close-api-btn" class="mini-btn">Close</button>
+      </div>
+      <div class="modal-body" style="max-height:74vh;">
+        <div class="sub-tabs" style="margin-top:0;">
+          <button class="sub-tab active" data-sync-tab="sync">Auto-Sync Live Feed</button>
+          <button class="sub-tab" data-sync-tab="match">Feed Match Result</button>
+          <button class="sub-tab" data-sync-tab="player">Feed Player Stats</button>
+          <button class="sub-tab" data-sync-tab="bulk">Bulk JSON / Backup</button>
+        </div>
+
+        <!-- TAB 1: LIVE AUTO-SYNC -->
+        <div data-sync-pane="sync">
+          <p style="margin:0 0 10px;font-size:12.5px;color:var(--text-muted);">Continuously pull newly completed Premier League, La Liga, and UEFA Champions League results into PitchIQ. Works directly in your browser on Netlify Drop (zero API key required) or via your optional Netlify Function / FastAPI proxy.</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+            <button id="btn-sync-now" class="btn-win">Sync Live Data Now</button>
+            <select id="sync-interval-sel" class="select" style="width:auto;min-width:170px;">
+              <option value="0">Auto-Poll: Off</option>
+              <option value="5">Auto-Poll: Every 5 min</option>
+              <option value="15">Auto-Poll: Every 15 min</option>
+              <option value="30">Auto-Poll: Every 30 min</option>
+            </select>
+            <label style="font-size:12px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+              <input type="checkbox" id="sync-onload-chk"> Auto-sync on page load
+            </label>
+          </div>
+          <div id="sync-status-line" style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">Ready to sync live football feeds.</div>
+
+          <div style="background:var(--bg-input);border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:12px;">
+            <div style="font-size:11px;font-weight:700;color:var(--text-muted);margin-bottom:6px;">SYNC ACTIVITY LOG</div>
+            <div id="sync-log-box" style="font-size:11.5px;max-height:110px;overflow-y:auto;font-family:ui-monospace,SFMono-Regular,monospace;"></div>
+          </div>
+
+          <div style="padding-top:10px;border-top:1px solid var(--border);">
+            <label style="font-size:11.5px;color:var(--text-muted);display:block;margin-bottom:4px;">Optional Custom Backend Proxy URL (FastAPI / API-Football)</label>
+            <div style="display:flex;gap:8px;">
+              <input id="api-url-inp" class="input" type="url" placeholder="http://localhost:8000">
+              <button id="api-save-btn" class="btn-primary" style="white-space:nowrap;">Test Proxy</button>
+            </div>
+            <div id="api-status-msg" style="margin-top:6px;font-size:11.5px;color:var(--text-muted);"></div>
+          </div>
+        </div>
+
+        <!-- TAB 2: FEED MATCH RESULT -->
+        <div data-sync-pane="match" style="display:none;">
+          <p style="margin:0 0 10px;font-size:12px;color:var(--text-muted);">Log any newly finished match to immediately add it to <strong>Past Match Analysis</strong>, remove it from upcoming fixtures, and recalculate live standings &amp; Elo ratings.</p>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:8px;">
+            <div>
+              <label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:3px;">Competition</label>
+              <select id="feed-m-comp" class="select"><option value="PL">Premier League</option><option value="LL">La Liga</option><option value="UCL">Champions League</option></select>
+            </div>
+            <div>
+              <label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:3px;">Round</label>
+              <input id="feed-m-round" class="input" type="number" min="1" max="38" value="17">
+            </div>
+            <div>
+              <label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:3px;">Match Date</label>
+              <input id="feed-m-date" class="input" type="date" value="2026-12-26">
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1.4fr 0.6fr 0.6fr 1.4fr;gap:8px;margin-bottom:8px;">
+            <div>
+              <label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:3px;">Home Club</label>
+              <select id="feed-m-home" class="select"></select>
+            </div>
+            <div>
+              <label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:3px;">Home G</label>
+              <input id="feed-m-hs" class="input" type="number" min="0" max="15" value="2">
+            </div>
+            <div>
+              <label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:3px;">Away G</label>
+              <input id="feed-m-as" class="input" type="number" min="0" max="15" value="1">
+            </div>
+            <div>
+              <label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:3px;">Away Club</label>
+              <select id="feed-m-away" class="select"></select>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1.4fr;gap:8px;margin-bottom:10px;">
+            <div>
+              <label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:3px;">Home Poss %</label>
+              <input id="feed-m-poss" class="input" type="number" min="15" max="85" value="56">
+            </div>
+            <div>
+              <label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:3px;">Home xG</label>
+              <input id="feed-m-xgh" class="input" type="number" step="0.05" min="0" value="1.85">
+            </div>
+            <div>
+              <label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:3px;">Away xG</label>
+              <input id="feed-m-xga" class="input" type="number" step="0.05" min="0" value="1.05">
+            </div>
+            <div>
+              <label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:3px;">Player of the Match</label>
+              <input id="feed-m-motm" class="input" type="text" placeholder="e.g. Kylian Mbappé">
+            </div>
+          </div>
+          <button id="btn-feed-match" class="btn-win">Add Match &amp; Update Standings</button>
+          <div id="feed-m-msg" style="margin-top:8px;font-size:12px;"></div>
+        </div>
+
+        <!-- TAB 3: FEED PLAYER STATS -->
+        <div data-sync-pane="player" style="display:none;">
+          <p style="margin:0 0 10px;font-size:12px;color:var(--text-muted);">Feed a new player or update an existing player's 2026–27 stats. Position-calibrated tactical heatmap zones are automatically generated.</p>
+          <div style="display:grid;grid-template-columns:1.5fr 1.2fr 0.8fr 0.6fr;gap:8px;margin-bottom:8px;">
+            <div>
+              <label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:3px;">Player Name</label>
+              <input id="feed-p-name" class="input" type="text" placeholder="e.g. Bukayo Saka">
+            </div>
+            <div>
+              <label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:3px;">Club</label>
+              <select id="feed-p-club" class="select"></select>
+            </div>
+            <div>
+              <label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:3px;">Position</label>
+              <select id="feed-p-pos" class="select"><option value="FW">FW</option><option value="MID">MID</option><option value="DEF">DEF</option><option value="GK">GK</option></select>
+            </div>
+            <div>
+              <label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:3px;">Shirt #</label>
+              <input id="feed-p-num" class="input" type="number" min="1" max="99" value="7">
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(5, 1fr);gap:8px;margin-bottom:10px;">
+            <div><label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:3px;">Rating</label><input id="feed-p-rating" class="input" type="number" step="0.05" min="5" max="10" value="8.05"></div>
+            <div><label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:3px;">Goals</label><input id="feed-p-goals" class="input" type="number" min="0" value="8"></div>
+            <div><label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:3px;">Assists</label><input id="feed-p-assists" class="input" type="number" min="0" value="6"></div>
+            <div><label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:3px;">xG</label><input id="feed-p-xg" class="input" type="number" step="0.1" min="0" value="6.8"></div>
+            <div><label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:3px;">Pass %</label><input id="feed-p-pass" class="input" type="number" step="0.1" min="40" max="100" value="86.5"></div>
+          </div>
+          <button id="btn-feed-player" class="btn-win">Save Player &amp; Generate Heatmap</button>
+          <div id="feed-p-msg" style="margin-top:8px;font-size:12px;"></div>
+        </div>
+
+        <!-- TAB 4: BULK JSON FEED & SNAPSHOT BACKUP -->
+        <div data-sync-pane="bulk" style="display:none;">
+          <p style="margin:0 0 8px;font-size:12px;color:var(--text-muted);">Paste a JSON data pack with <code>pastMatches</code> and/or <code>players</code> arrays to bulk-feed data into PitchIQ, or export your full live snapshot.</p>
+          <textarea id="bulk-json-inp" class="input" rows="6" style="font-family:ui-monospace,SFMono-Regular,monospace;font-size:11.5px;margin-bottom:8px;" placeholder='{"pastMatches":[{"comp":"PL","round":17,"date":"2026-12-26","home":"AVL","away":"LEE","hs":2,"as":1}],"players":[{"name":"Bukayo Saka","club":"ARS","pos":"FW","goals":7,"assists":6,"rating":8.12}]}'></textarea>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="btn-import-json" class="btn-primary">Import JSON Pack</button>
+            <button id="btn-export-snapshot" class="btn-ghost">Export Live Snapshot JSON</button>
+            <button id="btn-reset-feed" class="btn-ghost" style="color:var(--loss);">Reset Custom Feed</button>
+          </div>
+          <div id="bulk-json-msg" style="margin-top:8px;font-size:12px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Classic scripts so file:// and https:// both work with zero CORS issues -->
+  <script src="./js/data.js"></script>
+  <script src="./js/engine.js"></script>
+  <script src="./js/fotmob-data.js"></script>
+  <script src="./js/fotmob-analysis.js"></script>
+  <script src="./js/live-sync.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
