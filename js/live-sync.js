@@ -9,19 +9,7 @@
   var LEAGUES = [
     { comp: "PL", espn: "eng.1", name: "Premier League" },
     { comp: "LL", espn: "esp.1", name: "La Liga" },
-    { comp: "BL", espn: "ger.1", name: "Bundesliga" },
-    { comp: "SA", espn: "ita.1", name: "Serie A" },
-    { comp: "L1", espn: "fra.1", name: "Ligue 1" },
-    { comp: "UCL", espn: "uefa.champions", name: "UEFA Champions League" },
-    { comp: "UEL", espn: "uefa.europa", name: "UEFA Europa League" },
-    { comp: "FAC", espn: "eng.fa", name: "FA Cup" },
-    { comp: "CDR", espn: "esp.copa_del_rey", name: "Copa del Rey" },
-    { comp: "EFL", espn: "eng.league_cup", name: "Carabao Cup" },
-    { comp: "DFB", espn: "ger.dfb_pokal", name: "DFB-Pokal" },
-    { comp: "CIT", espn: "ita.coppa_italia", name: "Coppa Italia" },
-    { comp: "CDF", espn: "fra.coupe_de_france", name: "Coupe de France" },
-    { comp: "UECL", espn: "uefa.europa.conf", name: "UEFA Conference League" },
-    { comp: "SCE", espn: "esp.super_cup", name: "Supercopa de España" }
+    { comp: "UCL", espn: "uefa.champions", name: "UEFA Champions League" }
   ];
 
   var NAME_ALIASES = {
@@ -56,7 +44,7 @@
     "roma": "ROM", "as roma": "ROM", "lens": "LEN", "rc lens": "LEN", "psv": "PSV",
     "psv eindhoven": "PSV", "slavia prague": "SLA", "sk slavia prague": "SLA",
     "aek athens": "AEK", "feyenoord": "FEY", "sabah": "SAB", "sabah fk": "SAB",
-    "slovan bratislava": "SLB", "sk slovan bratislava": "SLB", "bayer leverkusen": "B04", "bayer 04 leverkusen": "B04", "eintracht frankfurt": "FRA", "ac milan": "MIL", "milan": "MIL", "juventus": "JUV", "atalanta": "ATA", "as monaco": "MON", "marseille": "OM", "olympique de marseille": "OM", "lyon": "OL", "olympique lyonnais": "OL"
+    "slovan bratislava": "SLB", "sk slovan bratislava": "SLB"
   };
 
   function foldText(str) {

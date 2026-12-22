@@ -98,26 +98,9 @@
   }
 
   function compBadge(comp) {
-    var labels = {
-      PL: ["tag-pl", "Premier League"],
-      LL: ["tag-ll", "La Liga"],
-      BL: ["tag-bl", "Bundesliga"],
-      SA: ["tag-sa", "Serie A"],
-      L1: ["tag-l1", "Ligue 1"],
-      UCL: ["tag-ucl", "Champions League"],
-      UEL: ["tag-uel", "Europa League"],
-      FAC: ["tag-cup", "FA Cup"],
-      CDR: ["tag-cup", "Copa del Rey"],
-      EFL: ["tag-cup", "Carabao Cup"],
-      DFB: ["tag-dfb", "DFB-Pokal"],
-      CIT: ["tag-cit", "Coppa Italia"],
-      CDF: ["tag-cdf", "Coupe de France"],
-      UECL: ["tag-uecl", "Conference League"],
-      SCE: ["tag-sce", "Supercopa"],
-      FCC: ["tag-fcc", "Intercontinental Cup"]
-    };
-    var hit = labels[comp] || ["tag-ucl", comp || "Match"];
-    return '<span class="tag ' + hit[0] + '">' + hit[1] + '</span>';
+    if (comp === "PL") return '<span class="tag tag-pl">Premier League</span>';
+    if (comp === "LL") return '<span class="tag tag-ll">La Liga</span>';
+    return '<span class="tag tag-ucl">Champions League</span>';
   }
 
   function roundLabel(comp, r) {
@@ -415,6 +398,11 @@
         var an = DATA.clubs[fx.away].name.toLowerCase();
         var vn = (fx.venue || "").toLowerCase();
         if (hn.indexOf(q) < 0 && an.indexOf(q) < 0 && vn.indexOf(q) < 0 && fx.home.toLowerCase().indexOf(q) < 0 && fx.away.toLowerCase().indexOf(q) < 0) return false;
+      }
+      var _minConfEl = document.getElementById("v12-min-conf"); var _minConf = _minConfEl ? (Number(_minConfEl.value || 0) / 100) : 0;
+      if (_minConf > 0) {
+        var _pc = ENG.predictMatch(fx.home, fx.away, { comp: fx.comp, round: fx.round, neutral: Boolean(fx.neutral) });
+        if (_pc.confidence < _minConf) return false;
       }
       if (state.signal !== "ALL") {
         var p = ENG.predictMatch(fx.home, fx.away, { comp: fx.comp, round: fx.round, neutral: Boolean(fx.neutral), knockout: Boolean(fx.knockout), leg: fx.leg });
@@ -721,7 +709,7 @@
       '<div class="card">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">' +
           '<div>' + compBadge(fx.comp) + ' <span style="font-size:11.5px;color:var(--text-muted);">' + esc(roundLabel(fx.comp, fx.round)) + (fx.leg ? (' &bull; Leg ' + fx.leg) : '') + '</span></div>' +
-          '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span style="font-size:11.5px;color:var(--text-muted);">' + esc(ko.dateLabel) + ' &bull; ' + esc(ko.timeLabel) + '</span><button id="insp-ics-btn" class="mini-btn" title="Download calendar invite">.ics</button><button id="insp-copy-btn" class="mini-btn" title="Copy match summary text">Copy</button><button id="insp-share-btn" class="mini-btn" title="Download shareable PNG card">Share</button></div>' +
+          '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span style="font-size:11.5px;color:var(--text-muted);">' + esc(ko.dateLabel) + ' &bull; ' + esc(ko.timeLabel) + '</span><button id="insp-ics-btn" class="mini-btn" title="Download calendar invite">.ics</button><button id="insp-copy-btn" class="mini-btn" title="Copy match summary text">Copy</button><button id="insp-print-btn" class="mini-btn" title="Print match card">Print</button><button id="insp-share-btn" class="mini-btn" title="Download shareable PNG card">Share</button></div>' +
         '</div>' +
         '<div class="hero-match">' +
           '<div class="hero-club">' + shieldSVG(fx.home, 46) + '<strong>' + esc(h.name) + '</strong><span>Elo ' + h.elo + ' &bull; ' + esc(h.form) + '</span></div>' +
@@ -851,6 +839,8 @@
         navigator.clipboard.writeText(txt).then(function () { if (window.PitchIQV8) window.PitchIQV8.toast("Prediction copied to clipboard", "ok"); }).catch(function () {});
       }
     });
+    var prB = document.getElementById("insp-print-btn");
+    if (prB) prB.addEventListener("click", function () { window.print(); });
     var shB = document.getElementById("insp-share-btn");
     if (shB) shB.addEventListener("click", function () { if (window.PitchIQV7) window.PitchIQV7.shareMatchCard(fx.home, fx.away, pred, (fx.comp === "UCL" ? "Champions League" : (fx.comp === "PL" ? "Premier League" : "La Liga")) + " • " + roundLabel(fx.comp, fx.round) + " • " + ko.dateLabel); });
   }
@@ -1501,6 +1491,8 @@
     document.getElementById("filter-club").addEventListener("change", function (e) { state.clubFilter = e.target.value; state.page = 1; renderMatchesList(); });
     document.getElementById("filter-month").addEventListener("change", function (e) { state.monthFilter = e.target.value; state.page = 1; renderMatchesList(); });
     document.getElementById("filter-round").addEventListener("change", function (e) { state.roundFilter = e.target.value; state.page = 1; renderMatchesList(); });
+    var mcSl = document.getElementById("v12-min-conf");
+    if (mcSl) mcSl.addEventListener("input", function (e) { var lb = document.getElementById("v12-min-conf-val"); if (lb) lb.textContent = e.target.value + "%"; state.page = 1; renderMatchesList(); });
 
     // Table simulator bindings
     document.querySelectorAll("[data-sim-comp]").forEach(function (b) {
@@ -1546,6 +1538,32 @@
       renderTableView();
     });
     document.getElementById("btn-export-csv").addEventListener("click", exportTableCSV);
+    var expPredBtn = document.getElementById("v12-export-preds-btn");
+    if (expPredBtn) expPredBtn.addEventListener("click", function () {
+      var items = getFilteredFixtures();
+      var csv = "Competition,Round,Date,Home,Away,HomeWinPct,DrawPct,AwayWinPct,ExpHomeGoals,ExpAwayGoals,Over25Pct,BTTSPct,TopScore\n" +
+        items.map(function (fx) {
+          var p = ENG.predictMatch(fx.home, fx.away, { comp: fx.comp, round: fx.round, neutral: Boolean(fx.neutral) });
+          return [fx.comp, fx.round, fx.date, '"' + DATA.clubs[fx.home].name + '"', '"' + DATA.clubs[fx.away].name + '"',
+            (p.pHome*100).toFixed(1), (p.pDraw*100).toFixed(1), (p.pAway*100).toFixed(1),
+            p.lh.toFixed(2), p.la.toFixed(2), (p.overs.o25*100).toFixed(1), (p.btts*100).toFixed(1), p.topScore.label].join(",");
+        }).join("\n");
+      var blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a"); a.href = url; a.download = "pitchiq-upcoming-predictions.csv";
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+      if (window.PitchIQV8) window.PitchIQV8.toast("Exported " + items.length + " predictions to CSV", "ok");
+    });
+    var rndH2H = document.getElementById("h2h-random-btn");
+    if (rndH2H) rndH2H.addEventListener("click", function () {
+      var codes = Object.keys(DATA.clubs);
+      var i1 = Math.floor(Math.random() * codes.length);
+      var i2 = Math.floor(Math.random() * codes.length);
+      while (i2 === i1) i2 = Math.floor(Math.random() * codes.length);
+      state.h2hHome = codes[i1]; state.h2hAway = codes[i2];
+      renderH2HView();
+      if (window.PitchIQV8) window.PitchIQV8.toast("Random matchup: " + DATA.clubs[state.h2hHome].short + " vs " + DATA.clubs[state.h2hAway].short, "info");
+    });
 
     // Club hub binding
     document.getElementById("club-hub-select").addEventListener("change", function (e) { state.selectedClub = e.target.value; renderClubsView(); });

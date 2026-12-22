@@ -32,19 +32,7 @@ HEARTBEAT_JSON = os.path.join(ROOT, "data-heartbeat.json")
 LEAGUES = [
     ("PL", "eng.1"),
     ("LL", "esp.1"),
-    ("BL", "ger.1"),
-    ("SA", "ita.1"),
-    ("L1", "fra.1"),
     ("UCL", "uefa.champions"),
-    ("UEL", "uefa.europa"),
-    ("FAC", "eng.fa"),
-    ("CDR", "esp.copa_del_rey"),
-    ("EFL", "eng.league_cup"),
-    ("DFB", "ger.dfb_pokal"),
-    ("CIT", "ita.coppa_italia"),
-    ("CDF", "fra.coupe_de_france"),
-    ("UECL", "uefa.europa.conf"),
-    ("SCE", "esp.super_cup"),
 ]
 
 NAME_ALIASES = {
@@ -73,7 +61,7 @@ NAME_ALIASES = {
     "porto": "POR", "fc porto": "POR", "stuttgart": "STU", "vfb stuttgart": "STU",
     "sabah": "SAB", "sabah fk": "SAB", "viking": "VIK", "viking fk": "VIK",
     "aek athens": "AEK", "feyenoord": "FEY", "club brugge": "BRU", "galatasaray": "GAL",
-    "lask": "LAS", "bayer leverkusen": "B04", "bayer 04 leverkusen": "B04", "eintracht frankfurt": "FRA", "frankfurt": "FRA", "ac milan": "MIL", "milan": "MIL", "juventus": "JUV", "atalanta": "ATA", "as monaco": "MON", "monaco": "MON", "marseille": "OM", "olympique de marseille": "OM", "lyon": "OL", "olympique lyonnais": "OL",
+    "lask": "LAS",
 }
 
 

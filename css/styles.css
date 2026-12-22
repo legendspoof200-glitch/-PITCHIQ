@@ -2213,18 +2213,19 @@ table.data-table tr:hover td { background: var(--bg-hover); }
 }
 
 
-/* ==================== PITCHIQ V10 — NEW LEAGUES, CUPS & QOL ==================== */
-.tag-bl  { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
-.tag-sa  { background: rgba(6, 182, 212, 0.18); color: #67e8f9; }
-.tag-l1  { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
-.tag-uel { background: rgba(249, 115, 22, 0.18); color: #fdba74; }
-.tag-cup { background: rgba(236, 72, 153, 0.18); color: #f9a8d4; }
-[data-theme="daylight"] .tag-bl  { color: #b91c1c; }
-[data-theme="daylight"] .tag-sa  { color: #0e7490; }
-[data-theme="daylight"] .tag-l1  { color: #047857; }
-[data-theme="daylight"] .tag-uel { color: #c2410c; }
-[data-theme="daylight"] .tag-cup { color: #be185d; }
-
+/* ==================== PITCHIQ V12 — ORIGINAL 3 COMPS + QOL & PRINT ==================== */
+.v12-conf-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  padding-top: 6px;
+}
+.v12-conf-row input[type="range"] {
+  flex: 1;
+  accent-color: var(--accent);
+}
 .pq-top-btn {
   position: fixed;
   right: 20px;
@@ -2245,29 +2246,12 @@ table.data-table tr:hover td { background: var(--bg-hover); }
   transition: all 0.18s ease;
   z-index: 60;
 }
-.pq-top-btn.show {
-  opacity: 1;
-  pointer-events: auto;
-  transform: translateY(0);
+.pq-top-btn.show { opacity: 1; pointer-events: auto; transform: translateY(0); }
+.pq-top-btn:hover { border-color: var(--accent); color: var(--accent); }
+@media (max-width: 680px) { .pq-top-btn { bottom: 68px; right: 14px; } }
+@media print {
+  .topbar, .status-strip, .v9-ribbon, .v9-filter-card, #fixture-list, #fixture-pagination, .pq-top-btn, .mob-nav, .compare-dock, .site-footer { display: none !important; }
+  .matches-layout { grid-template-columns: 1fr !important; }
+  .inspector-sticky { position: static !important; max-height: none !important; }
+  body { background: #ffffff !important; color: #0f172a !important; }
 }
-.pq-top-btn:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-@media (max-width: 680px) {
-  .pq-top-btn { bottom: 68px; right: 14px; }
-}
-
-/* V11 cup badge colors */
-.tag-dfb  { background: rgba(234, 179, 8, 0.20); color: #fde047; }
-.tag-cit  { background: rgba(14, 165, 233, 0.20); color: #7dd3fc; }
-.tag-cdf  { background: rgba(99, 102, 241, 0.20); color: #c7d2fe; }
-.tag-uecl { background: rgba(34, 197, 94, 0.20); color: #86efac; }
-.tag-sce  { background: rgba(244, 63, 94, 0.20); color: #fda4af; }
-.tag-fcc  { background: rgba(168, 85, 247, 0.20); color: #d8b4fe; }
-[data-theme="daylight"] .tag-dfb  { color: #a16207; }
-[data-theme="daylight"] .tag-cit  { color: #0369a1; }
-[data-theme="daylight"] .tag-cdf  { color: #4338ca; }
-[data-theme="daylight"] .tag-uecl { color: #15803d; }
-[data-theme="daylight"] .tag-sce  { color: #be123c; }
-[data-theme="daylight"] .tag-fcc  { color: #7e22ce; }
