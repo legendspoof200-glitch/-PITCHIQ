@@ -1,17 +1,21 @@
 // Netlify Serverless Function: /.netlify/functions/live-sync
-// Proxies live football scoreboards with edge caching & zero CORS issues.
+// Supports both scoreboard (backward + forward scan) and summary?event={id} (lineups & goalscorers).
 exports.handler = async function (event) {
   const qs = event.queryStringParameters || {};
   const league = (qs.league || "eng.1").replace(/[^a-z0-9.]/gi, "");
   const dates = (qs.dates || "").replace(/[^0-9-]/g, "");
+  const eventId = (qs.event || "").replace(/[^0-9]/g, "");
   const allowed = ["eng.1", "esp.1", "uefa.champions"];
   if (!allowed.includes(league)) {
     return { statusCode: 400, body: JSON.stringify({ error: "Unsupported league" }) };
   }
 
-  const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${league}/scoreboard` + (dates ? `?dates=${dates}` : "");
+  const url = eventId
+    ? `https://site.api.espn.com/apis/site/v2/sports/soccer/${league}/summary?event=${eventId}`
+    : `https://site.api.espn.com/apis/site/v2/sports/soccer/${league}/scoreboard` + (dates ? `?dates=${dates}` : "");
+
   try {
-    const resp = await fetch(url, { headers: { "User-Agent": "PitchIQ-LiveSync/5.0" } });
+    const resp = await fetch(url, { headers: { "User-Agent": "PitchIQ-LiveSync/6.0" } });
     if (!resp.ok) {
       return { statusCode: resp.status, body: JSON.stringify({ error: "Upstream feed error" }) };
     }

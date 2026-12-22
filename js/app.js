@@ -102,6 +102,10 @@
     return '<span class="tag tag-ucl">Champions League</span>';
   }
 
+  function roundLabel(comp, r) {
+    return (ENG.formatRoundLabel ? ENG.formatRoundLabel(comp, r) : ("Round " + r));
+  }
+
   function getFixtureById(id) {
     for (var i = 0; i < DATA.fixtures.length; i++) {
       if (DATA.fixtures[i].id === id) return DATA.fixtures[i];
@@ -304,7 +308,7 @@
     keys.forEach(function (k) {
       var opt = document.createElement("option");
       opt.value = String(k);
-      opt.textContent = "Round " + k;
+      opt.textContent = (state.comp === "UCL" && k >= 9) ? roundLabel("UCL", k) : ("Round " + k);
       rSel.appendChild(opt);
     });
     rSel.value = keys.indexOf(Number(prev)) >= 0 ? String(prev) : "ALL";
@@ -325,7 +329,7 @@
         if (hn.indexOf(q) < 0 && an.indexOf(q) < 0 && vn.indexOf(q) < 0 && fx.home.toLowerCase().indexOf(q) < 0 && fx.away.toLowerCase().indexOf(q) < 0) return false;
       }
       if (state.signal !== "ALL") {
-        var p = ENG.predictMatch(fx.home, fx.away, { comp: fx.comp, neutral: Boolean(fx.neutral) });
+        var p = ENG.predictMatch(fx.home, fx.away, { comp: fx.comp, round: fx.round, neutral: Boolean(fx.neutral), knockout: Boolean(fx.knockout), leg: fx.leg });
         if (state.signal === "HIGH" && p.confidence < 0.62) return false;
         if (state.signal === "BTTS" && p.btts < 0.56) return false;
         if (state.signal === "OVER25" && p.overs.o25 < 0.60) return false;
@@ -347,7 +351,7 @@
     ].filter(Boolean);
 
     el.innerHTML = picks.map(function (fx) {
-      var pred = ENG.predictMatch(fx.home, fx.away, { comp: fx.comp, neutral: Boolean(fx.neutral) });
+      var pred = ENG.predictMatch(fx.home, fx.away, { comp: fx.comp, round: fx.round, neutral: Boolean(fx.neutral), knockout: Boolean(fx.knockout), leg: fx.leg });
       var ko = ENG.formatKickoff(fx.date, fx.timeIST, state.tz);
       return '<div class="spot-card" data-select-fx="' + esc(fx.id) + '">' +
         '<div class="spot-head"><span>' + esc(fx.comp === "UCL" ? "Champions League" : (fx.comp === "PL" ? "Premier League" : "La Liga")) + '</span><span>' + esc(ko.dateLabel) + '</span></div>' +
@@ -397,6 +401,9 @@
       var mods = state.matchMods[fx.id] || {};
       var pred = ENG.predictMatch(fx.home, fx.away, {
         comp: fx.comp,
+        round: fx.round,
+        knockout: Boolean(fx.knockout),
+        leg: fx.leg,
         neutral: mods.neutral !== undefined ? mods.neutral : Boolean(fx.neutral),
         homeInjury: mods.homeInjury || 0,
         awayInjury: mods.awayInjury || 0,
@@ -412,7 +419,8 @@
         '<div class="fx-meta">' +
           '<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">' +
             compBadge(fx.comp) +
-            '<span>Round ' + fx.round + '</span>' +
+            '<span>' + esc(roundLabel(fx.comp, fx.round)) + (fx.leg ? (' (Leg ' + fx.leg + ')') : '') + '</span>' +
+            ((fx.knockout || (fx.comp === "UCL" && fx.round >= 9)) ? '<span class="tag tag-ko">Knockout</span>' : '') +
             (fx.provisional ? '<span class="tag tag-prov">Provisional</span>' : '') +
             (fx.neutral ? '<span class="tag tag-neutral">Neutral</span>' : '') +
             (ov ? '<span class="tag tag-override">Custom Result</span>' : '') +
@@ -471,6 +479,9 @@
     var mods = state.matchMods[fx.id] || {};
     var pred = ENG.predictMatch(fx.home, fx.away, {
       comp: fx.comp,
+      round: fx.round,
+      knockout: Boolean(fx.knockout),
+      leg: fx.leg,
       neutral: mods.neutral !== undefined ? mods.neutral : Boolean(fx.neutral),
       homeInjury: mods.homeInjury || 0,
       awayInjury: mods.awayInjury || 0,
@@ -565,12 +576,36 @@
         '<div class="slider-group"><label><span>' + esc(h.name) + ' Rest Days</span><strong>' + (mods.homeRest !== undefined ? mods.homeRest : 4) + ' days</strong></label><input id="mod-hrest" type="range" min="2" max="10" step="1" value="' + (mods.homeRest !== undefined ? mods.homeRest : 4) + '"></div>' +
         '<div class="slider-group"><label><span>' + esc(a.name) + ' Rest Days</span><strong>' + (mods.awayRest !== undefined ? mods.awayRest : 4) + ' days</strong></label><input id="mod-arest" type="range" min="2" max="10" step="1" value="' + (mods.awayRest !== undefined ? mods.awayRest : 4) + '"></div>' +
         '<button id="mod-reset" class="btn-ghost" style="width:100%;">Reset Match Modifiers</button>';
+    } else if (state.inspectorTab === "why") {
+      var advBlock = pred.toAdvance
+        ? '<div class="ko-advance-box">' +
+            '<div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-muted);margin-bottom:5px;">Knockout Tie — Estimated Chance to Advance</div>' +
+            '<div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:800;margin-bottom:4px;"><span style="color:var(--win);">' + esc(h.name) + ' ' + pct(pred.toAdvance.home, 1) + '</span><span style="color:var(--accent);">' + pct(pred.toAdvance.away, 1) + ' ' + esc(a.name) + '</span></div>' +
+            '<div class="prob-bar" style="margin-top:0;"><div class="pb-h" style="width:' + (pred.toAdvance.home * 100).toFixed(1) + '%"></div><div class="pb-a" style="width:' + (pred.toAdvance.away * 100).toFixed(1) + '%"></div></div>' +
+            '<div style="font-size:10.5px;color:var(--text-dim);margin-top:4px;">Includes extra-time and shootout edge from Elo rating differential and venue.</div>' +
+          '</div>'
+        : '';
+      tabHtml = advBlock +
+        '<div style="font-size:11.5px;color:var(--text-muted);margin-bottom:8px;">Adaptive model breakdown (Dixon-Coles &rho; = ' + pred.rho.toFixed(2) + ' &bull; recency sample: ' + pred.sampleDepth.home + ' vs ' + pred.sampleDepth.away + ' recent matches):</div>' +
+        '<div class="factor-list">' +
+        (pred.factors || []).map(function (fc) {
+          var v = fc.homePct;
+          var cls = v > 0.3 ? "pos" : (v < -0.3 ? "neg" : "neu");
+          var sign = v >= 0 ? "+" : "";
+          var w = Math.min(100, Math.abs(v) * 4.5);
+          return '<div class="factor-row">' +
+            '<div class="factor-top"><strong>' + esc(fc.label) + '</strong><span class="factor-val ' + cls + '">' + sign + v.toFixed(1) + '%</span></div>' +
+            '<div class="factor-track"><div class="factor-fill ' + cls + '" style="width:' + w.toFixed(1) + '%"></div></div>' +
+            '<div class="factor-sub">' + esc(fc.detail) + '</div>' +
+          '</div>';
+        }).join("") +
+        '</div>';
     }
 
     box.innerHTML =
       '<div class="card">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">' +
-          '<div>' + compBadge(fx.comp) + ' <span style="font-size:11.5px;color:var(--text-muted);">Round ' + fx.round + '</span></div>' +
+          '<div>' + compBadge(fx.comp) + ' <span style="font-size:11.5px;color:var(--text-muted);">' + esc(roundLabel(fx.comp, fx.round)) + (fx.leg ? (' &bull; Leg ' + fx.leg) : '') + '</span></div>' +
           '<span style="font-size:11.5px;color:var(--text-muted);">' + esc(ko.dateLabel) + ' &bull; ' + esc(ko.timeLabel) + '</span>' +
         '</div>' +
         '<div class="hero-match">' +
@@ -589,6 +624,7 @@
           '<button class="sub-tab' + (state.inspectorTab === "heatmap" ? ' active' : '') + '" data-itab="heatmap">6x6 Heatmap</button>' +
           '<button class="sub-tab' + (state.inspectorTab === "stats" ? ' active' : '') + '" data-itab="stats">Stats &amp; Goals</button>' +
           '<button class="sub-tab' + (state.inspectorTab === "htft" ? ' active' : '') + '" data-itab="htft">HT / FT</button>' +
+          '<button class="sub-tab' + (state.inspectorTab === "why" ? ' active' : '') + '" data-itab="why">Why This Pick?</button>' +
           '<button class="sub-tab' + (state.inspectorTab === "mods" ? ' active' : '') + '" data-itab="mods">Modifiers</button>' +
         '</div>' +
         tabHtml +
@@ -667,8 +703,37 @@
     if (mReset) mReset.addEventListener("click", function () { delete state.matchMods[fx.id]; renderMatchesList(); renderInspector(); });
   }
 
+  function renderModelBacktestPanel() {
+    var wrap = document.getElementById("model-backtest-panel");
+    if (!wrap || !ENG.evaluateBacktest) return;
+    var bt = ENG.evaluateBacktest();
+    if (!bt) { wrap.innerHTML = ""; return; }
+    var calRows = bt.buckets.map(function (b) {
+      var actualPct = b.n ? ((b.hits / b.n) * 100) : 0;
+      var predPct = b.n ? ((b.sumP / b.n) * 100) : 0;
+      return '<div><span>' + esc(b.label) + ' (' + b.n + ' games)</span><strong>' +
+        (b.n ? (actualPct.toFixed(0) + '% actual vs ' + predPct.toFixed(0) + '% average') : '—') + '</strong></div>';
+    }).join("");
+    wrap.innerHTML =
+      '<div class="card" style="margin-bottom:14px;">' +
+        '<div class="card-title" style="margin-bottom:8px;">' +
+          '<span>Intelligence Engine v2 — Walk-Forward Backtest &amp; Calibration</span>' +
+          '<span class="tag tag-override">' + bt.totalMatches + ' Completed Matches Tested (Zero Future Peek)</span>' +
+        '</div>' +
+        '<div class="bt-grid">' +
+          '<div class="bt-tile"><span>1X2 Winner Accuracy</span><strong style="color:var(--win);">' + bt.hitRate1x2.toFixed(1) + '%</strong></div>' +
+          '<div class="bt-tile"><span>Multi-Class Brier Score</span><strong style="color:var(--accent);">' + bt.brierScore.toFixed(3) + '</strong><small>Lower is sharper (random = 0.667)</small></div>' +
+          '<div class="bt-tile"><span>Log Loss</span><strong>' + bt.logLoss.toFixed(3) + '</strong><small>Measures probability sharpness</small></div>' +
+          '<div class="bt-tile"><span>Over / Under 2.5 Accuracy</span><strong>' + bt.hitRateO25.toFixed(1) + '%</strong></div>' +
+          '<div class="bt-tile"><span>Both Score Accuracy</span><strong>' + bt.hitRateBTTS.toFixed(1) + '%</strong></div>' +
+        '</div>' +
+        '<div class="bt-cal-strip">' + calRows + '</div>' +
+      '</div>';
+  }
+
   function renderMatchesView() {
     populateMatchFilterOptions();
+    renderModelBacktestPanel();
     renderSpotlight();
     renderMatchesList();
     renderInspector();
@@ -966,7 +1031,7 @@
     }
     if (fxSel) fxSel.value = state.valueFixtureId;
     var fx = getFixtureById(state.valueFixtureId);
-    var pred = ENG.predictMatch(fx.home, fx.away, { comp: fx.comp, neutral: Boolean(fx.neutral) });
+    var pred = ENG.predictMatch(fx.home, fx.away, { comp: fx.comp, round: fx.round, neutral: Boolean(fx.neutral), knockout: Boolean(fx.knockout), leg: fx.leg });
 
     var probMap = {
       home: pred.pHome,
@@ -999,7 +1064,7 @@
 
     // Top high-confidence picks list (Safe Treble candidates)
     var scored = DATA.fixtures.slice(0, 60).map(function (f) {
-      var p = ENG.predictMatch(f.home, f.away, { comp: f.comp, neutral: Boolean(f.neutral) });
+      var p = ENG.predictMatch(f.home, f.away, { comp: f.comp, round: f.round, neutral: Boolean(f.neutral), knockout: Boolean(f.knockout), leg: f.leg });
       var bestSide = p.pHome >= p.pAway ? "home" : "away";
       var bestP = Math.max(p.pHome, p.pAway);
       var lbl = bestSide === "home" ? DATA.clubs[f.home].name + " Win" : DATA.clubs[f.away].name + " Win";
@@ -1282,11 +1347,11 @@
       });
     });
     document.getElementById("btn-auto-mw").addEventListener("click", function () {
-      var unplayed = DATA.fixtures.filter(function (f) { return f.comp === state.simComp && !state.overrides[f.id]; });
+      var unplayed = DATA.fixtures.filter(function (f) { return f.comp === state.simComp && (state.simComp !== "UCL" || Number(f.round || 0) <= 8) && !state.overrides[f.id]; });
       if (!unplayed.length) return;
       var nextR = Math.min.apply(null, unplayed.map(function (f) { return f.round; }));
       unplayed.filter(function (f) { return f.round === nextR; }).forEach(function (fx) {
-        var pred = ENG.predictMatch(fx.home, fx.away, { comp: fx.comp, neutral: Boolean(fx.neutral) });
+        var pred = ENG.predictMatch(fx.home, fx.away, { comp: fx.comp, round: fx.round, neutral: Boolean(fx.neutral), knockout: Boolean(fx.knockout), leg: fx.leg });
         state.overrides[fx.id] = { h: ENG.samplePoisson(pred.lh), a: ENG.samplePoisson(pred.la) };
       });
       state.mcCache = {};

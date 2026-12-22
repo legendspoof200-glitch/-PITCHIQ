@@ -61,7 +61,7 @@
 
   <div class="status-strip">
     <div><span class="status-dot"></span><span id="live-status-summary"><strong>Grounded 22 December 2026</strong> &bull; 66 Clubs &bull; 464 Upcoming &bull; 87 Past Matches &bull; 61 Profiled Players</span></div>
-    <div>Model: Dixon-Coles Adjusted Poisson (&rho; = &minus;0.11) + Elo &bull; FotMob Analysis &amp; Thermal Heatmaps &bull; Offline-ready</div>
+    <div>Intelligence Engine v2 (Adaptive Dixon-Coles + Recency Expected Goals + Knockout Awareness) &bull; Backtest-Verified &bull; Offline-ready</div>
   </div>
 
   <main class="container">
@@ -90,6 +90,7 @@
         </div>
       </div>
 
+      <div id="model-backtest-panel"></div>
       <div id="spotlight-strip" class="spotlight-strip"></div>
 
       <div class="matches-layout">
@@ -470,7 +471,7 @@
 
         <!-- TAB 1: LIVE AUTO-SYNC -->
         <div data-sync-pane="sync">
-          <p style="margin:0 0 10px;font-size:12.5px;color:var(--text-muted);">Continuously pull newly completed Premier League, La Liga, and UEFA Champions League results into PitchIQ. Works directly in your browser on Netlify Drop (zero API key required) or via your optional Netlify Function / FastAPI proxy.</p>
+          <p style="margin:0 0 10px;font-size:12.5px;color:var(--text-muted);">Continuously scan <strong>14 days backward</strong> (completed scores, real goalscorers, lineups and boxscores) and <strong>60 days forward</strong> (including newly drawn UEFA Champions League Knockout Play-offs and Round of 16 ties). Re-weights the adaptive prediction engine automatically.</p>
           <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
             <button id="btn-sync-now" class="btn-win">Sync Live Data Now</button>
             <select id="sync-interval-sel" class="select" style="width:auto;min-width:170px;">
@@ -591,7 +592,7 @@
 
         <!-- TAB 4: BULK JSON FEED & SNAPSHOT BACKUP -->
         <div data-sync-pane="bulk" style="display:none;">
-          <p style="margin:0 0 8px;font-size:12px;color:var(--text-muted);">Paste a JSON data pack with <code>pastMatches</code> and/or <code>players</code> arrays to bulk-feed data into PitchIQ, or export your full live snapshot.</p>
+          <p style="margin:0 0 8px;font-size:12px;color:var(--text-muted);">Paste a JSON data pack with <code>fixtures</code>, <code>pastMatches</code>, and/or <code>players</code> arrays to bulk-feed data into PitchIQ, or export your full live snapshot.</p>
           <textarea id="bulk-json-inp" class="input" rows="6" style="font-family:ui-monospace,SFMono-Regular,monospace;font-size:11.5px;margin-bottom:8px;" placeholder='{"pastMatches":[{"comp":"PL","round":17,"date":"2026-12-26","home":"AVL","away":"LEE","hs":2,"as":1}],"players":[{"name":"Bukayo Saka","club":"ARS","pos":"FW","goals":7,"assists":6,"rating":8.12}]}'></textarea>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button id="btn-import-json" class="btn-primary">Import JSON Pack</button>

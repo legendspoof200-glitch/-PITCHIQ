@@ -1226,3 +1226,126 @@ table.data-table tr:hover td { background: var(--bg-hover); }
   .fm-zone-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fm-formation-pitch { height: 270px; }
 }
+
+
+/* ==================== PITCHIQ V6 — SMART PREDICTOR & BACKTEST PANEL ==================== */
+.tag-ko {
+  background: rgba(239, 68, 68, 0.20);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+}
+[data-theme="daylight"] .tag-ko { color: #b91c1c; }
+
+.bt-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.bt-tile {
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 10px;
+}
+
+.bt-tile span {
+  display: block;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
+.bt-tile strong {
+  display: block;
+  font-size: 19px;
+  font-weight: 800;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bt-tile small {
+  display: block;
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-top: 2px;
+}
+
+.bt-cal-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.bt-cal-strip > div {
+  background: var(--bg-input);
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 11px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.bt-cal-strip span { color: var(--text-muted); }
+.bt-cal-strip strong { font-variant-numeric: tabular-nums; font-size: 11px; }
+
+.ko-advance-box {
+  background: var(--bg-elev);
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+
+.factor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.factor-row {
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 8px 10px;
+}
+
+.factor-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+
+.factor-val { font-weight: 800; font-variant-numeric: tabular-nums; }
+.factor-val.pos { color: var(--win); }
+.factor-val.neg { color: var(--loss); }
+.factor-val.neu { color: var(--text-muted); }
+
+.factor-track {
+  height: 5px;
+  border-radius: 99px;
+  background: var(--bg-input);
+  overflow: hidden;
+  margin-bottom: 4px;
+}
+
+.factor-fill { height: 100%; border-radius: 99px; }
+.factor-fill.pos { background: var(--win); }
+.factor-fill.neg { background: var(--loss); }
+.factor-fill.neu { background: var(--text-dim); }
+
+.factor-sub { font-size: 10.5px; color: var(--text-dim); }
+
+@media (max-width: 1040px) {
+  .bt-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bt-cal-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .bt-cal-strip { grid-template-columns: 1fr; }
+}

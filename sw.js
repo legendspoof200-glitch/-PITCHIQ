@@ -1,4 +1,4 @@
-const CACHE = "pitchiq-v5";
+const CACHE = "pitchiq-v6";
 const ASSETS = [
   "./",
   "./index.html",
@@ -25,7 +25,6 @@ self.addEventListener("activate", (e) => {
   );
 });
 
-// Network-First so continuous Netlify updates and fresh datasets always appear immediately
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || !e.request.url.startsWith(self.location.origin)) return;
   e.respondWith(

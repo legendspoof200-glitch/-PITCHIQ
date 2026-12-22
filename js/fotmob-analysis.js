@@ -460,7 +460,7 @@
         '<div class="fx-meta">' +
           '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
             compTag(m.comp) +
-            '<span>Round ' + m.round + '</span>' +
+            '<span>' + esc(window.PitchIQEngine && window.PitchIQEngine.formatRoundLabel ? window.PitchIQEngine.formatRoundLabel(m.comp, m.round) : ('Round ' + m.round)) + '</span>' +
             '<span class="tag tag-ft">Full Time</span>' +
             (m.liveFed ? '<span class="tag tag-override">Live Fed</span>' : '') +
           '</div>' +
@@ -561,6 +561,7 @@
   }
 
   function buildFormationPitchHTML(m) {
+    if ((!m.lineups.homeXI || !m.lineups.homeXI.length) && (!m.lineups.awayXI || !m.lineups.awayXI.length)) return '<div class="card" style="text-align:center;color:var(--text-muted);padding:20px;">Starting eleven lineups will fill automatically on the next 6-hour GitHub Actions summary sync (or click <strong>Live Sync &amp; Feed</strong> to pull them now).</div>';
     var h = DATA.clubs[m.home], a = DATA.clubs[m.away];
     var hNodes = (m.lineups.homeXI || []).map(function (pl) {
       var leftPct = (pl.x * 0.48 + 2).toFixed(1);
@@ -701,13 +702,13 @@
           '<label><input type="checkbox" id="pm-heat-dots"' + (fmState.pmHeatTouches ? ' checked' : '') + '> Touch Dots</label>' +
         '</div>' +
         '<div class="fm-canvas-wrap"><canvas id="pm-heat-canvas" width="520" height="330"></canvas></div>' +
-        '<div id="pm-heat-zones" class="fm-zone-strip"></div>';
+        '<div id="pm-heat-zones" class="fm-zone-strip"></div><div style="font-size:10.5px;color:var(--text-dim);margin-top:5px;">Team shape and player zones reflect tactical estimates scaled to match possession, shots, and formation.</div>';
     }
 
     box.innerHTML =
       '<div class="card">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">' +
-          '<div>' + compTag(m.comp) + ' <span style="font-size:11.5px;color:var(--text-muted);">Round ' + m.round + '</span></div>' +
+          '<div>' + compTag(m.comp) + ' <span style="font-size:11.5px;color:var(--text-muted);">' + esc(window.PitchIQEngine && window.PitchIQEngine.formatRoundLabel ? window.PitchIQEngine.formatRoundLabel(m.comp, m.round) : ('Round ' + m.round)) + '</span></div>' +
           '<span style="font-size:11.5px;color:var(--text-muted);">' + esc(m.date) + ' &bull; ' + esc(m.venue) + '</span>' +
         '</div>' +
         '<div class="hero-match">' +
@@ -1006,7 +1007,7 @@
             '<label><input type="checkbox" id="pl-heat-avg"' + (fmState.plHeatAvg ? ' checked' : '') + '> Average Position (#' + p.num + ')</label>' +
           '</div>' +
           '<div class="fm-canvas-wrap"><canvas id="pl-heat-canvas" width="520" height="330"></canvas></div>' +
-          '<div id="pl-heat-zones" class="fm-zone-strip"></div>' +
+          '<div id="pl-heat-zones" class="fm-zone-strip"></div><div style="font-size:10.5px;color:var(--text-dim);margin-top:5px;">Heatmap zones show position-and-event-calibrated tactical density estimates (not proprietary Optical Tracking GPS coordinates).</div>' +
         '</div>' +
 
         // SEASON STATS GRID
