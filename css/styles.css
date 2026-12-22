@@ -2257,3 +2257,17 @@ table.data-table tr:hover td { background: var(--bg-hover); }
 @media (max-width: 680px) {
   .pq-top-btn { bottom: 68px; right: 14px; }
 }
+
+/* V11 cup badge colors */
+.tag-dfb  { background: rgba(234, 179, 8, 0.20); color: #fde047; }
+.tag-cit  { background: rgba(14, 165, 233, 0.20); color: #7dd3fc; }
+.tag-cdf  { background: rgba(99, 102, 241, 0.20); color: #c7d2fe; }
+.tag-uecl { background: rgba(34, 197, 94, 0.20); color: #86efac; }
+.tag-sce  { background: rgba(244, 63, 94, 0.20); color: #fda4af; }
+.tag-fcc  { background: rgba(168, 85, 247, 0.20); color: #d8b4fe; }
+[data-theme="daylight"] .tag-dfb  { color: #a16207; }
+[data-theme="daylight"] .tag-cit  { color: #0369a1; }
+[data-theme="daylight"] .tag-cdf  { color: #4338ca; }
+[data-theme="daylight"] .tag-uecl { color: #15803d; }
+[data-theme="daylight"] .tag-sce  { color: #be123c; }
+[data-theme="daylight"] .tag-fcc  { color: #7e22ce; }

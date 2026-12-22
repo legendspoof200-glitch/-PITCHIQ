@@ -5,6 +5,7 @@
   var DATA = window.PITCHIQ_DATA;
   var TUNED_KEY = "pitchiq_v7_tuned";
   var _dynCache = {};
+  var _predCache = {};
   var _defaultParams = {
     blendElo: 0.45,
     temp: 1.12,
@@ -47,6 +48,7 @@
 
   function invalidateCache() {
     _dynCache = {};
+    _predCache = {};
   }
 
   function factorial(n) {
@@ -82,14 +84,14 @@
 
   function formatRoundLabel(comp, round) {
     var r = Number(round || 0);
-    if (comp === "UCL" || comp === "UEL") {
+    if (comp === "UCL" || comp === "UEL" || comp === "UECL") {
       if (r === 9) return "Knockout Play-offs";
       if (r === 10) return "Round of 16";
       if (r === 11) return "Quarter-finals";
       if (r === 12) return "Semi-finals";
       if (r === 13) return "Final";
     }
-    if (comp === "FAC" || comp === "CDR" || comp === "EFL") {
+    if (comp === "FAC" || comp === "CDR" || comp === "EFL" || comp === "DFB" || comp === "CIT" || comp === "CDF" || comp === "SCE" || comp === "FCC") {
       if (r === 16) return "Round of 16";
       if (r === 11) return "Quarter-final";
       if (r === 12) return "Semi-final";
@@ -228,7 +230,7 @@
 
   function chooseRho(comp, isKnockout) {
     if (comp === "UCL" || comp === "UEL") return isKnockout ? -0.14 : -0.09;
-    if (comp === "FAC" || comp === "CDR" || comp === "EFL") return -0.14;
+    if (comp === "FAC" || comp === "CDR" || comp === "EFL" || comp === "DFB" || comp === "CIT" || comp === "CDF" || comp === "SCE" || comp === "FCC") return -0.14;
     if (comp === "BL") return -0.09;
     if (comp === "SA") return -0.13;
     if (comp === "PL") return -0.13;
@@ -241,6 +243,10 @@
     var h = clubs[homeCode];
     var a = clubs[awayCode];
     if (!h || !a) return null;
+
+    var useCache = !opts._profiles && !opts._params;
+    var pKey = useCache ? [homeCode, awayCode, opts.comp||"", opts.round||0, opts.neutral?1:0, opts.knockout?1:0, opts.leg||0, opts.homeInjury||0, opts.awayInjury||0, opts.homeRest!==undefined?opts.homeRest:4, opts.awayRest!==undefined?opts.awayRest:4, opts.weather||"clear", opts.tempo||"normal", opts.modelMode||"v3"].join("|") : "";
+    if (useCache && _predCache[pKey]) return _predCache[pKey];
 
     var mode = opts.modelMode || (opts.useBaselineOnly ? "v1" : "v3");
     var params = opts._params || _activeParams;
@@ -462,7 +468,7 @@
       heat6.push(hr);
     }
 
-    return {
+    var _result = {
       homeCode: homeCode, awayCode: awayCode, comp: comp, round: round,
       isKnockout: isKnockout, neutral: neutral, rho: rho, lh: lh, la: la,
       pHome: pHome, pDraw: pDraw, pAway: pAway,
@@ -488,6 +494,8 @@
       favSide: favSide, pickLabel: pickLabel, confidence: maxProb, confLabel: confLabel,
       isUpsetAlert: (favSide === "away" && pAway >= 0.40 && !neutral && a.elo < h.elo + 80) || (h.elo - a.elo > 130 && pHome < 0.56)
     };
+    if (useCache) _predCache[pKey] = _result;
+    return _result;
   }
 
   /* Helper to evaluate one specific mode across walk-forward history */

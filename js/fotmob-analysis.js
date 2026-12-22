@@ -23,9 +23,16 @@
   }
 
   function compTag(comp) {
-    if (comp === "PL") return '<span class="tag tag-pl">Premier League</span>';
-    if (comp === "LL") return '<span class="tag tag-ll">La Liga</span>';
-    return '<span class="tag tag-ucl">Champions League</span>';
+    var map = {
+      PL: ["tag-pl", "Premier League"], LL: ["tag-ll", "La Liga"],
+      BL: ["tag-bl", "Bundesliga"], SA: ["tag-sa", "Serie A"], L1: ["tag-l1", "Ligue 1"],
+      UCL: ["tag-ucl", "Champions League"], UEL: ["tag-uel", "Europa League"], UECL: ["tag-uecl", "Conference League"],
+      FAC: ["tag-cup", "FA Cup"], CDR: ["tag-cup", "Copa del Rey"], EFL: ["tag-cup", "Carabao Cup"],
+      DFB: ["tag-dfb", "DFB-Pokal"], CIT: ["tag-cit", "Coppa Italia"], CDF: ["tag-cdf", "Coupe de France"],
+      SCE: ["tag-sce", "Supercopa"], FCC: ["tag-fcc", "Intercontinental Cup"]
+    };
+    var h = map[comp] || ["tag-ucl", comp || "Match"];
+    return '<span class="tag ' + h[0] + '">' + h[1] + '</span>';
   }
 
   function ratingClass(r) {

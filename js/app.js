@@ -108,7 +108,13 @@
       UEL: ["tag-uel", "Europa League"],
       FAC: ["tag-cup", "FA Cup"],
       CDR: ["tag-cup", "Copa del Rey"],
-      EFL: ["tag-cup", "Carabao Cup"]
+      EFL: ["tag-cup", "Carabao Cup"],
+      DFB: ["tag-dfb", "DFB-Pokal"],
+      CIT: ["tag-cit", "Coppa Italia"],
+      CDF: ["tag-cdf", "Coupe de France"],
+      UECL: ["tag-uecl", "Conference League"],
+      SCE: ["tag-sce", "Supercopa"],
+      FCC: ["tag-fcc", "Intercontinental Cup"]
     };
     var hit = labels[comp] || ["tag-ucl", comp || "Match"];
     return '<span class="tag ' + hit[0] + '">' + hit[1] + '</span>';

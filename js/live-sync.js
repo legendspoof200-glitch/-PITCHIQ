@@ -16,7 +16,12 @@
     { comp: "UEL", espn: "uefa.europa", name: "UEFA Europa League" },
     { comp: "FAC", espn: "eng.fa", name: "FA Cup" },
     { comp: "CDR", espn: "esp.copa_del_rey", name: "Copa del Rey" },
-    { comp: "EFL", espn: "eng.league_cup", name: "Carabao Cup" }
+    { comp: "EFL", espn: "eng.league_cup", name: "Carabao Cup" },
+    { comp: "DFB", espn: "ger.dfb_pokal", name: "DFB-Pokal" },
+    { comp: "CIT", espn: "ita.coppa_italia", name: "Coppa Italia" },
+    { comp: "CDF", espn: "fra.coupe_de_france", name: "Coupe de France" },
+    { comp: "UECL", espn: "uefa.europa.conf", name: "UEFA Conference League" },
+    { comp: "SCE", espn: "esp.super_cup", name: "Supercopa de España" }
   ];
 
   var NAME_ALIASES = {

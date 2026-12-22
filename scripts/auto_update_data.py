@@ -40,6 +40,11 @@ LEAGUES = [
     ("FAC", "eng.fa"),
     ("CDR", "esp.copa_del_rey"),
     ("EFL", "eng.league_cup"),
+    ("DFB", "ger.dfb_pokal"),
+    ("CIT", "ita.coppa_italia"),
+    ("CDF", "fra.coupe_de_france"),
+    ("UECL", "uefa.europa.conf"),
+    ("SCE", "esp.super_cup"),
 ]
 
 NAME_ALIASES = {

@@ -1,4 +1,4 @@
-const CACHE = "pitchiq-v10";
+const CACHE = "pitchiq-v11";
 const ASSETS = [
   "./",
   "./index.html",
