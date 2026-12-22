@@ -1213,20 +1213,6 @@
       fmState.plFavOnly = !fmState.plFavOnly;
       plFav.classList.toggle("active", fmState.plFavOnly); renderPlayersList();
     });
-    var awBtn = document.getElementById("pl-awards-toggle");
-    if (awBtn) awBtn.addEventListener("click", function () {
-      fmState.plAwardsOpen = !fmState.plAwardsOpen;
-      awBtn.classList.toggle("active", fmState.plAwardsOpen);
-      var awWrap = document.getElementById("player-awards-wrap");
-      var plList = document.getElementById("pl-list");
-      if (fmState.plAwardsOpen) {
-        if (awWrap) { awWrap.style.display = "block"; if (window.PitchIQV7) window.PitchIQV7.renderPlayerAwardsAndXI(awWrap); }
-        if (plList) plList.style.display = "none";
-      } else {
-        if (awWrap) awWrap.style.display = "none";
-        if (plList) plList.style.display = "block";
-      }
-    });
   }
 
   document.addEventListener("DOMContentLoaded", bindEvents);

@@ -22,7 +22,7 @@
       <div class="brand-mark">PQ</div>
       <div class="brand-text">
         <strong>PitchIQ</strong>
-        <span>Match Intelligence v8</span>
+        <span>Match Intelligence v9</span>
       </div>
     </div>
 
@@ -149,62 +149,67 @@
 
   <div class="status-strip">
     <div><span class="status-dot"></span><span id="live-status-summary"><strong>Grounded 22 December 2026</strong> &bull; 66 Clubs &bull; 464 Upcoming &bull; 87 Past Matches &bull; 61 Profiled Players</span></div>
-    <div>Engine v3 Ensemble &bull; v8 Pro Suite &bull; Offline-ready</div>
+    <div>Engine v3 Ensemble &bull; Clean Suite v9</div>
   </div>
 
   <main class="container">
     <!-- VIEW 1: MATCHES & PREDICTIONS -->
     <section id="view-matches" class="view-section active">
-      <div class="kpi-grid">
-        <div class="kpi-card">
-          <div class="kpi-label">Remaining Fixtures</div>
-          <div class="kpi-value" id="kpi-rem-fixtures">464</div>
-          <div class="kpi-sub">220 Premier League &bull; 208 La Liga &bull; 36 Champions League</div>
+      <div class="v9-ribbon">
+        <div class="v9-ribbon-stats">
+          <span><strong id="kpi-rem-fixtures">464</strong> upcoming</span>
+          <span class="v9-dot">&bull;</span>
+          <span><strong>66</strong> clubs</span>
+          <span class="v9-dot">&bull;</span>
+          <span id="match-count-label" style="color:var(--text-muted);">464 fixtures matching</span>
         </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Verified Clubs</div>
-          <div class="kpi-value">66</div>
-          <div class="kpi-sub">Empirical Bayes + European overlap blend</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Filtered Matches</div>
-          <div class="kpi-value" id="match-count-label">464 fixtures matching</div>
-          <div class="kpi-sub">Click any card to inspect full markets</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Engine Mode</div>
-          <div class="kpi-value" style="color:var(--win);">Live Local</div>
-          <div class="kpi-sub">Optional FastAPI backend hook included</div>
+        <div class="v9-ribbon-actions">
+          <button class="v9-chip-toggle" data-m-drawer="insights">Insights</button>
+          <button class="v9-chip-toggle" data-m-drawer="marquee">Marquee</button>
+          <button class="v9-chip-toggle" data-m-drawer="thrillers">Thrillers</button>
+          <button class="v9-chip-toggle" data-m-drawer="picks">My Picks</button>
         </div>
       </div>
 
-      <div id="fav-countdown-banner"></div>
-      <div id="model-backtest-panel"></div>
-      <div id="spotlight-strip" class="spotlight-strip"></div>
+      <div id="fav-countdown-banner" style="display:none;"></div>
+      <div id="model-backtest-panel" style="display:none;"></div>
+      <div id="spotlight-strip" class="spotlight-strip" style="display:none;"></div>
+      <div id="v9-thrillers-wrap" style="display:none;"></div>
+      <div id="v9-mypicks-wrap" style="display:none;"></div>
 
       <div class="matches-layout">
         <div>
-          <div class="card filter-bar">
-            <div class="pill-row">
-              <button class="pill active" data-comp-pill="ALL">All Competitions</button>
-              <button class="pill" data-comp-pill="PL">Premier League (220)</button>
-              <button class="pill" data-comp-pill="LL">La Liga (208)</button>
-              <button class="pill" data-comp-pill="UCL">Champions League (36)</button>
+          <div class="card v9-filter-card">
+            <div class="v9-filter-row">
+              <div class="pill-row">
+                <button class="pill active" data-comp-pill="ALL">All</button>
+                <button class="pill" data-comp-pill="PL">PL</button>
+                <button class="pill" data-comp-pill="LL">La Liga</button>
+                <button class="pill" data-comp-pill="UCL">UCL</button>
+              </div>
+              <div class="v9-filter-right">
+                <input id="filter-search" class="input v9-search" type="search" placeholder="Search club or stadium...">
+                <button id="toggle-adv-filters" class="mini-btn" type="button">Filters</button>
+                <button id="v9-save-preset-btn" class="mini-btn" type="button" title="Save current filter view as a quick chip">Save</button>
+              </div>
             </div>
-            <div class="pill-row">
-              <button class="pill sig active" data-sig-pill="ALL">All Signals</button>
-              <button class="pill sig" data-sig-pill="HIGH">High Confidence (&ge;62%)</button>
-              <button class="pill sig" data-sig-pill="BTTS">Both Score (&ge;56%)</button>
-              <button class="pill sig" data-sig-pill="OVER25">Over 2.5 Goals (&ge;60%)</button>
-              <button class="pill sig" data-sig-pill="UPSET">Upset Alert</button>
-              <button class="pill sig" data-sig-pill="FAV">&#9733; Favorites Only</button>
+            <div id="adv-filter-panel" class="v9-adv-panel" style="display:none;">
+              <div class="pill-row">
+                <button class="pill sig active" data-sig-pill="ALL">All Signals</button>
+                <button class="pill sig" data-sig-pill="HIGH">High Conf. (&ge;62%)</button>
+                <button class="pill sig" data-sig-pill="BTTS">BTTS (&ge;56%)</button>
+                <button class="pill sig" data-sig-pill="OVER25">Over 2.5 (&ge;60%)</button>
+                <button class="pill sig" data-sig-pill="UPSET">Upset Alert</button>
+                <button class="pill sig" data-sig-pill="FAV">&#9733; Favorites</button>
+              </div>
+              <div class="filter-controls" style="grid-template-columns:repeat(3,minmax(0,1fr)) auto;">
+                <select id="filter-club" class="select"><option value="ALL">All Clubs</option></select>
+                <select id="filter-month" class="select"><option value="ALL">All Months</option></select>
+                <select id="filter-round" class="select"><option value="ALL">All Rounds</option></select>
+                <button id="v9-reset-filters-btn" class="btn-ghost" type="button" style="white-space:nowrap;">Reset</button>
+              </div>
             </div>
-            <div class="filter-controls">
-              <input id="filter-search" class="input" type="search" placeholder="Search club, code, or stadium...">
-              <select id="filter-club" class="select"><option value="ALL">All Clubs</option></select>
-              <select id="filter-month" class="select"><option value="ALL">All Months</option></select>
-              <select id="filter-round" class="select"><option value="ALL">All Matchweeks / Days</option></select>
-            </div>
+            <div id="v9-preset-chips" class="v9-preset-row" style="display:none;"></div>
           </div>
 
           <div id="fixture-list" class="fixture-list"></div>
@@ -217,26 +222,13 @@
 
     <!-- VIEW 1B: PAST MATCH ANALYSIS (FOTMOB MATCH CENTRE) -->
     <section id="view-past" class="view-section">
-      <div class="kpi-grid">
-        <div class="kpi-card">
-          <div class="kpi-label">Analyzed Past Matches</div>
-          <div class="kpi-value" id="pm-count-kpi">87</div>
-          <div class="kpi-sub">Verified 2026–27 completed match logs</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Match Centre Modules</div>
-          <div class="kpi-value">5 Tabs</div>
-          <div class="kpi-sub">Momentum &bull; Stats &bull; Shot Map &bull; Lineups &bull; Heatmaps</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Highest Match Rating</div>
-          <div class="kpi-value" style="color:var(--win);">9.3</div>
-          <div class="kpi-sub">Kylian Mbapp&eacute; vs Deportivo (2G, 1A)</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Heatmap Engine</div>
-          <div class="kpi-value" style="color:var(--accent);">Thermal Canvas</div>
-          <div class="kpi-sub">Team shapes, player zones &amp; PNG export</div>
+      <div class="v9-ribbon">
+        <div class="v9-ribbon-stats">
+          <span><strong id="pm-count-kpi">87</strong> completed matches</span>
+          <span class="v9-dot">&bull;</span>
+          <span style="color:var(--text-muted);">Top Rating: <strong style="color:var(--win);">9.3</strong> Kylian Mbapp&eacute;</span>
+          <span class="v9-dot">&bull;</span>
+          <span style="color:var(--text-muted);">Momentum &bull; Shot Map &bull; Passing Network &bull; Heatmaps</span>
         </div>
       </div>
 
@@ -271,26 +263,18 @@
 
     <!-- VIEW 1C: PLAYER STATS & THERMAL HEATMAP STUDIO -->
     <section id="view-players" class="view-section">
-      <div class="kpi-grid">
-        <div class="kpi-card">
-          <div class="kpi-label">Profiled Players</div>
-          <div class="kpi-value" id="pl-count-kpi">61</div>
-          <div class="kpi-sub">Premier League, La Liga &amp; Champions League leaders</div>
+      <div class="v9-ribbon">
+        <div class="v9-ribbon-stats">
+          <span><strong id="pl-count-kpi">61</strong> profiled players</span>
+          <span class="v9-dot">&bull;</span>
+          <span style="color:var(--text-muted);">Goals: <strong style="color:var(--win);">Raphinha (29)</strong></span>
+          <span class="v9-dot">&bull;</span>
+          <span style="color:var(--text-muted);">Assists: <strong style="color:var(--accent);">Lamine Yamal (15)</strong></span>
         </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Top Season Scorer</div>
-          <div class="kpi-value" style="color:var(--win);">Raphinha</div>
-          <div class="kpi-sub">29 total goals (24 La Liga + 5 Champions League)</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Top Assist Leader</div>
-          <div class="kpi-value" style="color:var(--accent);">Lamine Yamal</div>
-          <div class="kpi-sub">15 total assists (11 La Liga + 4 Champions League)</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Tactical Heatmap Studio</div>
-          <div class="kpi-value">4 Layers</div>
-          <div class="kpi-sub">All Touches &bull; Attacking &bull; Progression &bull; Defensive</div>
+        <div class="v9-ribbon-actions">
+          <button class="v9-chip-toggle active" data-pl-mode="list">Player List</button>
+          <button class="v9-chip-toggle" data-pl-mode="awards">Awards &amp; Best XI</button>
+          <button class="v9-chip-toggle" data-pl-mode="efficiency">Efficiency Matrix</button>
         </div>
       </div>
 
@@ -310,7 +294,6 @@
               <button class="pill sig" data-pl-pos="DEF">Defenders</button>
               <button class="pill sig" data-pl-pos="GK">Goalkeepers</button>
               <button class="pill sig" id="pl-fav-btn">&#9733; Favorites Only</button>
-              <button class="pill" id="pl-awards-toggle">Awards &amp; Best XI</button>
             </div>
             <div class="filter-controls" style="grid-template-columns:1.5fr 1fr 1.1fr;">
               <input id="pl-search" class="input" type="search" placeholder="Search player, club, role, or nationality...">
@@ -330,6 +313,7 @@
           </div>
 
           <div id="player-awards-wrap" style="display:none;"></div>
+          <div id="player-eff-wrap" style="display:none;"></div>
           <div id="pl-list"></div>
         </div>
 
@@ -383,24 +367,42 @@
 
     <!-- VIEW 3: CLUB HUB & DEEP ANALYTICS -->
     <section id="view-clubs" class="view-section">
-      <div class="card" style="margin-bottom:14px;padding:12px 16px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
-          <div class="pill-row">
-            <button class="pill active" data-club-subtab="profile">Club Deep Dive</button>
-            <button class="pill" data-club-subtab="rankings">66-Club Power Rankings</button>
-          </div>
-          <select id="club-hub-select" class="select" style="max-width:290px;"></select>
+      <div class="v9-ribbon">
+        <div class="v9-ribbon-actions" style="flex-wrap:wrap;">
+          <button class="v9-chip-toggle active" data-club-subtab="overview">Overview</button>
+          <button class="v9-chip-toggle" data-club-subtab="trends">Trends &amp; Fatigue</button>
+          <button class="v9-chip-toggle" data-club-subtab="matrix">Tactical Matrix</button>
+          <button class="v9-chip-toggle" data-club-subtab="runin">Run-In</button>
+          <button class="v9-chip-toggle" data-club-subtab="rankings">Power Rankings</button>
         </div>
+        <select id="club-hub-select" class="ctrl-select" style="max-width:260px;"></select>
       </div>
 
       <div id="club-power-rankings" style="display:none;"></div>
 
-      <div id="club-profile-wrap">
-        <div class="card" style="margin-bottom:14px;">
-          <div id="club-hub-header" style="display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;"></div>
-        </div>
+      <div id="club-header-card" class="card" style="margin-bottom:14px;">
+        <div id="club-hub-header" style="display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;"></div>
+      </div>
 
-        <div class="two-col" style="margin-bottom:14px;">
+      <div id="club-pane-overview">
+        <div class="two-col">
+          <div class="card">
+            <div class="card-title"><span>6-Axis Strength Radar</span></div>
+            <div id="club-radar-wrap"></div>
+          </div>
+          <div class="card">
+            <div class="card-title"><span>Projected Points Trajectory</span></div>
+            <div id="club-traj-wrap"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="club-pane-trends" style="display:none;">
+        <div class="card" style="margin-bottom:14px;">
+          <div class="card-title"><span>Match-by-Match Form &amp; Expected Goals Trend</span></div>
+          <div id="club-form-trend-wrap"></div>
+        </div>
+        <div class="two-col">
           <div class="card">
             <div class="card-title"><span>Fixture Congestion &amp; Fatigue Index</span></div>
             <div id="club-fatigue-wrap"></div>
@@ -410,25 +412,18 @@
             <div id="club-goal-timing-wrap"></div>
           </div>
         </div>
+      </div>
 
-        <div class="two-col" style="margin-bottom:14px;">
-          <div class="card">
-            <div class="card-title"><span>6-Axis Strength Radar</span></div>
-            <div id="club-radar-wrap"></div>
-          </div>
-          <div class="card">
-            <div class="card-title"><span>Projected Cumulative Points Trajectory</span></div>
-            <div id="club-traj-wrap"></div>
-          </div>
-        </div>
-
-        <div class="card" style="margin-bottom:14px;">
+      <div id="club-pane-matrix" style="display:none;">
+        <div class="card">
           <div class="card-title"><span>66-Club Tactical Style Matrix</span></div>
           <div id="club-tactical-matrix"></div>
         </div>
+      </div>
 
+      <div id="club-pane-runin" style="display:none;">
         <div class="card">
-          <div class="card-title"><span>Remaining Fixtures Difficulty Calendar (FDR 1 = Easiest, 5 = Hardest)</span></div>
+          <div class="card-title"><span>Remaining Fixtures Difficulty Calendar (1 = Easiest, 5 = Hardest)</span></div>
           <div id="club-fdr-grid" class="fdr-grid"></div>
         </div>
       </div>
@@ -557,7 +552,7 @@
   </main>
 
   <footer class="site-footer">
-    <strong>PitchIQ</strong> &bull; Statistical football modeling platform for informational &amp; analytical use only. Fixtures &amp; standings snapshot: 22 December 2026 (live-sync enabled) (provisional dates may shift for television selections).
+    <strong>PitchIQ</strong> &bull; Statistical modeling for informational use only &bull; Snapshot grounded 22 December 2026 (auto-sync enabled).
   </footer>
 
   <!-- Floating Compare Desk Dock -->
@@ -791,6 +786,7 @@
   <script src="./js/live-sync.js"></script>
   <script src="./js/v7-features.js"></script>
   <script src="./js/v8-features.js"></script>
+  <script src="./js/v9-features.js"></script>
   <script src="./js/app.js"></script>
 </body>
 </html>

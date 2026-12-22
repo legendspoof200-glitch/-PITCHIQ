@@ -1,4 +1,4 @@
-const CACHE = "pitchiq-v8";
+const CACHE = "pitchiq-v9";
 const ASSETS = [
   "./",
   "./index.html",
@@ -10,6 +10,7 @@ const ASSETS = [
   "./js/live-sync.js",
   "./js/v7-features.js",
   "./js/v8-features.js",
+  "./js/v9-features.js",
   "./js/app.js",
   "./favicon.svg",
   "./manifest.json"

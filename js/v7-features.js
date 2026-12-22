@@ -135,15 +135,11 @@
 
     var pin = favs.pinnedClub || favs.clubs[0] || "";
     if (!pin || !DATA.clubs[pin]) {
-      el.innerHTML =
-        '<div class="fav-banner fav-banner-empty">' +
-          '<div><strong>Personalize PitchIQ:</strong> Star any club inside Matches or Club Hub to track its live kickoff countdown, filter your Favorites, and export fixtures to your calendar.</div>' +
-          '<button class="mini-btn" id="fav-quick-open-clubs">Browse Clubs</button>' +
-        '</div>';
-      var b = document.getElementById("fav-quick-open-clubs");
-      if (b) b.addEventListener("click", function () { if (window.PitchIQShared) window.PitchIQShared.setView("clubs"); });
+      el.innerHTML = "";
+      el.style.display = "none";
       return;
     }
+    el.style.display = "block";
 
     var fx = findNextClubFixture(pin);
     var cl = DATA.clubs[pin];

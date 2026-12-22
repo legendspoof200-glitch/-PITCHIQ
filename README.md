@@ -1,23 +1,20 @@
-# PitchIQ Version 8 — Clean Broadcast UI & Complete 15-Feature Analytics Suite
+# PitchIQ Version 9 — Clean Broadcast Suite & 22 Total Pro Features
 
-Complete static football analytics & match prediction website grounded as of **22 December 2026** with **66 verified clubs**, **464 remaining upcoming fixtures**, **87 verified completed matches**, **61 profiled 2026–27 players**, **Intelligence Engine v3 (3-Model Self-Calibrating Ensemble)**, **all 15 Version 7 + Version 8 features**, a **redesigned clean UI**, and **autonomous 6-hour GitHub Actions syncing**.
+Complete static football prediction & analytics site grounded as of **22 December 2026** (**66 verified clubs**, **464 upcoming fixtures**, **87 completed matches**, **61 profiled players**, **Intelligence Engine v3**, and **autonomous 6-hour GitHub Actions syncing**).
 
-## Version 8 Additions (8 New Features + Clean UI Overhaul)
+## Version 9 UI Declutter Overhaul
+- Replaced chunky 4-card KPI walls on **Matches**, **Past**, and **Players** with sleek single-line inline metric ribbons.
+- Collapsed secondary panels on **Matches** (`Insights`, `Marquee`, `Thrillers`, `My Picks`) behind clean toggle pills so fixtures and the Match Inspector open immediately above the fold.
+- Hidden the empty Favorites banner until a club is actually pinned.
+- Replaced the stacked filter block with a compact primary row + expandable **Filters** panel + saved preset chips.
+- Split **Clubs** into 5 crisp sub-tabs (`Overview`, `Trends & Fatigue`, `Tactical Matrix`, `Run-In`, `Power Rankings`) instead of 6 vertically stacked cards.
+- Softened borders, flattened card elevation, unified scrollbar styling, and shortened Match Inspector tab labels (`Brief`, `Markets`, `What-If`, `Heatmap`, `Stats`, `HT/FT`, `Why`, `Mods`).
 
-1. **Multi-Match Live Comparator Desk** — Click `+ Compare` on up to 3 fixture cards to compare 1X2 bars, Expected Goals, Over 2.5, BTTS, Elo Gap, Fatigue Risk, Model Consensus, and lock picks directly to your Accumulator Slip.
-2. **Fixture Congestion & Fatigue Index** — Scans upcoming schedules for games in the next 7 / 14 / 30 days, shortest turnaround gap, away travel load, and a `0–100` Fatigue Risk score with card-level **Fatigue Alert** badges.
-3. **Title Race, Top 4 & Relegation Run-In Tracker** (`Tables` -> `Race & Magic No.`) — Multi-club points pace trajectory chart, magic-number PPG required calculator, and direct **Six-Pointer Clashes Ahead**.
-4. **Goal-Timing Windows & Late-Drama Profile** (`Clubs` -> `Club Deep Dive`) — Dual scored versus conceded histogram across six 15-minute windows, Late Drama share (`76'+`), Half-Time lead hold rate, and points recovered when trailing.
-5. **Interactive Passing Network & Tactical Chemistry Map** (`Past` -> `Lineups & Ratings` -> `Passing Network`) — Node-and-lane SVG showing player rating centrality, weighted passing links, average block height, tactical width, and build-up flank bias.
-6. **Smart Alerts Bell & Matchday Digest Exporter** (Header Bell Icon) — Live computed consensus picks, upset alerts, congestion warnings, and pending pick notices, plus one-click **Copy Digest** for WhatsApp or Discord.
-7. **66-Club Power Rankings & Streak Explorer** (`Clubs` -> `66-Club Power Rankings`) — Composite Power Score blending Elo, Expected Goals difference, recent form, possession, pressing, and fatigue with quick style filters.
-8. **Clean Workspace Personalizer, 5 Themes, Toast System & Keyboard Shortcuts** — Sleek Settings popover (`Obsidian Dark`, `Midnight OLED`, `Slate Studio`, `Pitch Emerald`, `Daylight Clean`), 4 Accent Colors, Comfortable/Compact Density, Date-Grouped Fixture Headers, Mobile Bottom Navigation Bar, Toast alerts, and shortcuts (`1`–`7` tabs, `J`/`K` fixtures, `Ctrl+K` search, `?` cheat sheet).
-
-## Includes All 7 Version 7 Features
-- Interactive UEFA Champions League Knockout Bracket & Trophy Odds
-- Expected Points Justice Table & 66-Club Tactical Style Matrix
-- Prediction Versus Reality Walk-Forward Audit Log & Re-Tune Engine
-- Favorites, Live Next-Match Countdown & Calendar Export (`.ics`)
-- Competition Awards Podiums & Auto-Picked 4-3-3 Best Eleven
-- Full Matchweek Value Scanner & Auto-Graded Pick Journal
-- One-Click Shareable 1080×1350 Broadcast PNG Cards & Real Head-to-Head Meetings
+## 7 New Version 9 Features
+1. **AI Scout Briefing (`Brief` tab)** — Automatically loads `./ai-briefings.json` when populated by an optional free Groq GitHub Actions bot, and always provides an instant stats-grounded tactical scouting read offline.
+2. **You vs. PitchIQ AI Score Predictor Game (`Brief` -> `Lock Pick` & `My Picks`)** — Lock scoreline predictions (3 points exact score, 1 point right result) that auto-grade as completed matches sync and track your score against Ensemble v3.
+3. **Single-Match What-If Monte Carlo Simulator (`What-If` tab)** — 1,000 live Poisson draws producing a goal-margin distribution chart, average first-goal minute, and a **Simulate Kickoff** roll.
+4. **Match-by-Match Form & Expected Goals Trend (`Clubs` -> `Trends & Fatigue`)** — Bar + line SVG showing actual goal margin vs expected goal margin per match with click-through to full match reports.
+5. **Player Efficiency Scatter Matrix (`Players` -> `Efficiency Matrix`)** — Interactive scatter plotting all outfield players across selectable per-season and per-90 axes (`Goals vs xG`, `Assists vs xA`, `Shots/90`, `Key Passes/90`, `Pass %`, `Rating`).
+6. **Saved Filter Presets (`Matches` -> `Save`)** — Store custom competition, signal, club, round, and search combinations as one-click chips in `localStorage`.
+7. **Matchweek Thrillers & Clean-Sheet Board + Markdown/CSV Export (`Matches` -> `Thrillers`)** — Ranks any round by expected total goals, clean-sheet odds, and Elo mismatch with one-click Markdown table copy and CSV download.

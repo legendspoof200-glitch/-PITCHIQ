@@ -735,17 +735,11 @@
   }
 
   function setClubSubTab(tab) {
-    clubSubTab = tab;
-    document.querySelectorAll("[data-club-subtab]").forEach(function (b) {
-      b.classList.toggle("active", b.getAttribute("data-club-subtab") === tab);
-    });
-    var pWrap = document.getElementById("club-profile-wrap");
-    var rWrap = document.getElementById("club-power-rankings");
-    if (pWrap) pWrap.style.display = tab === "profile" ? "block" : "none";
-    if (rWrap) {
-      rWrap.style.display = tab === "rankings" ? "block" : "none";
-      if (tab === "rankings") renderPowerRankings();
+    if (window.PitchIQV9 && window.PitchIQV9.setClubTab) {
+      window.PitchIQV9.setClubTab(tab === "profile" ? "overview" : tab);
+      return;
     }
+    clubSubTab = tab;
   }
 
   /* ===================== KEYBOARD SHORTCUTS & INIT ===================== */
@@ -790,10 +784,7 @@
       toast("UI reset to default Obsidian theme", "info");
     });
 
-    // Club subtabs (Profile vs 66-Club Power Rankings)
-    document.querySelectorAll("[data-club-subtab]").forEach(function (b) {
-      b.addEventListener("click", function () { setClubSubTab(b.getAttribute("data-club-subtab")); });
-    });
+    // Club subtabs handled cleanly by PitchIQV9
 
     // Close modals & popovers
     document.addEventListener("click", function (e) {

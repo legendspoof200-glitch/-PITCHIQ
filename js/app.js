@@ -27,7 +27,7 @@
     page: 1,
     pageSize: 18,
     selectedFixtureId: DATA.fixtures[0] ? DATA.fixtures[0].id : null,
-    inspectorTab: "markets",
+    inspectorTab: "brief",
     overrides: saved.overrides || {},
     slip: saved.slip || [],
     slipStake: saved.slipStake || 500,
@@ -148,6 +148,27 @@
     openClub: function (code) { state.selectedClub = code; if (window.PitchIQV8) window.PitchIQV8.setClubSubTab("profile"); setView("clubs"); },
     selectFixture: function (fxId) { state.selectedFixtureId = fxId; setView("matches"); },
     addSlipPick: function (fixtureId, marketKey, label, prob) { toggleSlipPick(fixtureId, marketKey, label, prob); },
+    getCurrentFilters: function () {
+      return { comp: state.comp, signal: state.signal, club: state.clubFilter, month: state.monthFilter, round: state.roundFilter, search: state.search };
+    },
+    applyFilterPreset: function (p) {
+      state.comp = p.comp || "ALL";
+      state.signal = p.signal || "ALL";
+      state.clubFilter = p.club || "ALL";
+      state.monthFilter = p.month || "ALL";
+      state.roundFilter = p.round || "ALL";
+      state.search = p.search || "";
+      state.page = 1;
+      document.querySelectorAll("[data-comp-pill]").forEach(function (x) { x.classList.toggle("active", x.getAttribute("data-comp-pill") === state.comp); });
+      document.querySelectorAll("[data-sig-pill]").forEach(function (x) { x.classList.toggle("active", x.getAttribute("data-sig-pill") === state.signal); });
+      var fs = document.getElementById("filter-search"); if (fs) fs.value = state.search;
+      var fc = document.getElementById("filter-club"); if (fc) fc.value = state.clubFilter;
+      var fm = document.getElementById("filter-month"); if (fm) fm.value = state.monthFilter;
+      populateMatchFilterOptions();
+      var fr = document.getElementById("filter-round"); if (fr) fr.value = state.roundFilter;
+      renderMatchesList();
+      renderInspector();
+    },
     stepFixture: function (dir) {
       var list = getFilteredFixtures();
       if (!list.length) return;
@@ -564,7 +585,11 @@
     var ov = state.overrides[fx.id];
 
     var tabHtml = "";
-    if (state.inspectorTab === "markets") {
+    if (state.inspectorTab === "brief" && window.PitchIQV9 && window.PitchIQV9.buildBriefingHTML) {
+      tabHtml = window.PitchIQV9.buildBriefingHTML(fx, pred);
+    } else if (state.inspectorTab === "whatif" && window.PitchIQV9 && window.PitchIQV9.buildWhatIfHTML) {
+      tabHtml = window.PitchIQV9.buildWhatIfHTML(fx, pred);
+    } else if (state.inspectorTab === "markets") {
       tabHtml =
         '<div class="stat-grid">' +
           '<div class="stat-box"><span>Both Teams to Score</span><strong>' + pct(pred.btts) + '</strong></div>' +
@@ -693,12 +718,14 @@
           '<div class="pt-box" data-add-slip="away"><div class="lbl">' + esc(a.code) + ' Win</div><div class="val" style="color:var(--accent);">' + pct(pred.pAway, 1) + '</div><div class="odd">' + ENG.formatOdds(pred.pAway, state.oddsFmt) + '</div></div>' +
         '</div>' +
         '<div class="sub-tabs">' +
+          '<button class="sub-tab' + (state.inspectorTab === "brief" ? ' active' : '') + '" data-itab="brief">Brief</button>' +
           '<button class="sub-tab' + (state.inspectorTab === "markets" ? ' active' : '') + '" data-itab="markets">Markets</button>' +
-          '<button class="sub-tab' + (state.inspectorTab === "heatmap" ? ' active' : '') + '" data-itab="heatmap">6x6 Heatmap</button>' +
-          '<button class="sub-tab' + (state.inspectorTab === "stats" ? ' active' : '') + '" data-itab="stats">Stats &amp; Goals</button>' +
-          '<button class="sub-tab' + (state.inspectorTab === "htft" ? ' active' : '') + '" data-itab="htft">HT / FT</button>' +
-          '<button class="sub-tab' + (state.inspectorTab === "why" ? ' active' : '') + '" data-itab="why">Why This Pick?</button>' +
-          '<button class="sub-tab' + (state.inspectorTab === "mods" ? ' active' : '') + '" data-itab="mods">Modifiers</button>' +
+          '<button class="sub-tab' + (state.inspectorTab === "whatif" ? ' active' : '') + '" data-itab="whatif">What-If</button>' +
+          '<button class="sub-tab' + (state.inspectorTab === "heatmap" ? ' active' : '') + '" data-itab="heatmap">Heatmap</button>' +
+          '<button class="sub-tab' + (state.inspectorTab === "stats" ? ' active' : '') + '" data-itab="stats">Stats</button>' +
+          '<button class="sub-tab' + (state.inspectorTab === "htft" ? ' active' : '') + '" data-itab="htft">HT/FT</button>' +
+          '<button class="sub-tab' + (state.inspectorTab === "why" ? ' active' : '') + '" data-itab="why">Why</button>' +
+          '<button class="sub-tab' + (state.inspectorTab === "mods" ? ' active' : '') + '" data-itab="mods">Mods</button>' +
         '</div>' +
         tabHtml +
         '<div class="override-box">' +
@@ -777,6 +804,29 @@
     if (mReset) mReset.addEventListener("click", function () { delete state.matchMods[fx.id]; renderMatchesList(); renderInspector(); });
     var icsB = document.getElementById("insp-ics-btn");
     if (icsB) icsB.addEventListener("click", function () { if (window.PitchIQV7) window.PitchIQV7.downloadFixtureICS(fx); });
+    var v9PS = document.getElementById("v9-pick-save");
+    if (v9PS && window.PitchIQV9) v9PS.addEventListener("click", function () {
+      window.PitchIQV9.saveUserPick(fx, document.getElementById("v9-pick-h").value, document.getElementById("v9-pick-a").value, pred);
+      renderInspector();
+      window.PitchIQV9.refreshActiveDrawer();
+    });
+    var v9PD = document.getElementById("v9-pick-del");
+    if (v9PD && window.PitchIQV9) v9PD.addEventListener("click", function () {
+      window.PitchIQV9.removeUserPick(fx.id);
+      renderInspector();
+      window.PitchIQV9.refreshActiveDrawer();
+    });
+    var v9SK = document.getElementById("v9-sim-kickoff");
+    if (v9SK) v9SK.addEventListener("click", function () {
+      var gh = ENG.samplePoisson(pred.lh), ga = ENG.samplePoisson(pred.la);
+      var out = document.getElementById("v9-kickoff-out");
+      if (out) {
+        var ver = gh > ga ? (h.name + " victory") : (ga > gh ? (a.name + " victory") : "All square draw");
+        out.innerHTML = 'Simulated Full Time: <strong style="color:var(--win);font-size:14px;">' + esc(h.short) + ' ' + gh + ' – ' + ga + ' ' + esc(a.short) + '</strong> (' + esc(ver) + ')';
+      }
+    });
+    var v9SR = document.getElementById("v9-sim-rerun");
+    if (v9SR) v9SR.addEventListener("click", function () { renderInspector(); });
     var shB = document.getElementById("insp-share-btn");
     if (shB) shB.addEventListener("click", function () { if (window.PitchIQV7) window.PitchIQV7.shareMatchCard(fx.home, fx.away, pred, (fx.comp === "UCL" ? "Champions League" : (fx.comp === "PL" ? "Premier League" : "La Liga")) + " • " + roundLabel(fx.comp, fx.round) + " • " + ko.dateLabel); });
   }
@@ -1045,6 +1095,9 @@
       if (window.PitchIQV8) {
         window.PitchIQV8.renderClubFatigueCard(club.code);
         window.PitchIQV8.renderClubGoalTiming(club.code);
+      }
+      if (window.PitchIQV9 && window.PitchIQV9.renderClubFormTrend) {
+        window.PitchIQV9.renderClubFormTrend(club.code);
       }
       var cfb = document.getElementById("club-fav-btn");
       if (cfb) cfb.addEventListener("click", function () { window.PitchIQV7.toggleFavClub(club.code); renderClubsView(); });
