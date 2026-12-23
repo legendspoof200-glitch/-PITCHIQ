@@ -25,7 +25,8 @@
   function compTag(comp) {
     if (comp === "PL") return '<span class="tag tag-pl">Premier League</span>';
     if (comp === "LL") return '<span class="tag tag-ll">La Liga</span>';
-    return '<span class="tag tag-ucl">Champions League</span>';
+    if (comp === "UCL") return '<span class="tag tag-ucl">Champions League</span>';
+    return '<span class="tag tag-neutral">' + esc(comp) + '</span>';
   }
 
   function ratingClass(r) {
@@ -415,8 +416,16 @@
 
   function getFilteredPastMatches() {
     var q = fmState.pmSearch.trim().toLowerCase();
+    var now = new Date();
+    var todayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999).getTime();
     var list = FM.pastMatches.filter(function (m) {
-      if (fmState.pmComp !== "ALL" && m.comp !== fmState.pmComp) return false;
+      if (!m || !m.date) return false;
+      var dp = m.date.split("-").map(Number);
+      if (dp.length === 3 && dp[0] && dp[1] && dp[2]) {
+        if (new Date(dp[0], dp[1] - 1, dp[2], 0, 0, 0, 0).getTime() > todayEnd) return false;
+      }
+      var compMatch = fmState.pmComp === "ALL" || m.comp === fmState.pmComp;
+      if (!compMatch) return false;
       if (fmState.pmClub !== "ALL" && m.home !== fmState.pmClub && m.away !== fmState.pmClub) return false;
       if (fmState.pmFavOnly && window.PitchIQV7 && !window.PitchIQV7.isClubFav(m.home) && !window.PitchIQV7.isClubFav(m.away)) return false;
       if (q) {
@@ -621,7 +630,7 @@
         '<div class="fm-motm-box">' +
           '<div>' +
             '<div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.5px;color:var(--text-muted);font-weight:700;">FotMob Player of the Match</div>' +
-            '<div style="font-size:15px;font-weight:800;margin:2px 0;">' + esc(m.motm.name) + ' <span style="font-size:12px;color:var(--text-muted);font-weight:600;">(' + esc(DATA.clubs[m.motm.club].name) + ')</span></div>' +
+            '<div style="font-size:15px;font-weight:800;margin:2px 0;">' + esc(m.motm.name) + ' <span style="font-size:12px;color:var(--text-muted);font-weight:600;">(' + esc((DATA.clubs[m.motm.club] && DATA.clubs[m.motm.club].name) || m.motm.club) + ')</span></div>' +
             '<div style="font-size:11.5px;color:var(--text-muted);">' + esc(m.motm.summary) + '</div>' +
           '</div>' +
           '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">' +
@@ -637,7 +646,11 @@
           '<div style="font-size:11.5px;font-weight:700;color:var(--text-muted);margin-bottom:6px;">MATCH TIMELINE</div>' +
           '<div class="fm-timeline">' +
             m.events.map(function (ev) {
-              var icon = ev.type === "goal" ? "&#9917;" : (ev.type === "card" ? "&#128993;" : "&#129508;");
+              var icon = ev.type === "goal"
+                ? '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="var(--win)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-label="Goal"><circle cx="12" cy="12" r="9"/><polygon points="12 7 15.5 9.8 14.2 14 9.8 14 8.5 9.8 12 7"/></svg>'
+                : (ev.type === "card"
+                  ? '<svg viewBox="0 0 24 24" width="14" height="14" fill="var(--draw)" stroke="var(--draw)" stroke-width="1.5" aria-label="Card"><rect x="6" y="3" width="12" height="18" rx="2"/></svg>'
+                  : '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="var(--text-muted)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-label="Event"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>');
               var sideCls = ev.team === "home" ? "ev-home" : "ev-away";
               return '<div class="fm-ev ' + sideCls + '">' +
                 '<span class="fm-ev-min">' + esc(ev.min) + '</span>' +
@@ -785,12 +798,12 @@
     if (fmState.pmHeatTarget === "home") {
       zones = m.teamZones.home;
       seedKey = m.id + "_home";
-      label = DATA.clubs[m.home].name + " Attack \u2192";
+      label = ((DATA.clubs[m.home] && DATA.clubs[m.home].name) || m.home) + " Attack \u2192";
       badge = m.home;
     } else if (fmState.pmHeatTarget === "away") {
       zones = m.teamZones.away;
       seedKey = m.id + "_away";
-      label = DATA.clubs[m.away].name + " Attack \u2192";
+      label = ((DATA.clubs[m.away] && DATA.clubs[m.away].name) || m.away) + " Attack \u2192";
       badge = m.away;
     } else {
       var pid = fmState.pmHeatTarget.replace("pl:", "");
@@ -836,7 +849,8 @@
   function getFilteredPlayers() {
     var q = fmState.plSearch.trim().toLowerCase();
     var list = FM.players.filter(function (p) {
-      if (fmState.plComp !== "ALL" && p.comps.indexOf(fmState.plComp) < 0) return false;
+      var pCompOk = fmState.plComp === "ALL" || (p.comps || []).indexOf(fmState.plComp) >= 0;
+      if (!pCompOk) return false;
       if (fmState.plPos !== "ALL" && p.pos !== fmState.plPos) return false;
       if (fmState.plClub !== "ALL" && p.club !== fmState.plClub) return false;
       if (fmState.plFavOnly && window.PitchIQV7 && !window.PitchIQV7.isPlayerFav(p.id) && !window.PitchIQV7.isClubFav(p.club)) return false;
@@ -868,7 +882,7 @@
     }
 
     el.innerHTML = '<div class="card table-wrap" style="padding:0;overflow:hidden;"><table class="data-table fm-player-table"><thead><tr>' +
-      '<th>#</th><th>Player</th><th>Pos</th><th class="num">Apps</th><th class="num">G</th><th class="num">A</th><th class="num">xG</th><th class="num">Pass%</th><th class="num">Rating</th>' +
+      '<th>#</th><th>Player</th><th>Pos</th><th class="num">Apps</th><th class="num">G</th><th class="num">A</th><th class="num">xG</th><th class="num">Pass%</th><th class="num">Rating</th><th class="num">Cmp</th>' +
       '</tr></thead><tbody>' +
       items.map(function (p, idx) {
         var selCls = p.id === fmState.selectedPlayerId ? " fm-row-selected" : "";
@@ -885,9 +899,20 @@
           '<td class="num">' + p.xg.toFixed(1) + '</td>' +
           '<td class="num">' + p.passAcc.toFixed(1) + '%</td>' +
           '<td class="num"><span class="fm-rating ' + ratingClass(p.rating) + '">' + p.rating.toFixed(2) + '</span></td>' +
+          '<td class="num"><button type="button" class="mini-btn" data-pl-qcmp="' + esc(p.id) + '" title="Compare player">+ Cmp</button></td>' +
         '</tr>';
       }).join("") +
     '</tbody></table></div>';
+
+    el.querySelectorAll("[data-pl-qcmp]").forEach(function (btn) {
+      btn.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        var pid = btn.getAttribute("data-pl-qcmp");
+        if (window.PitchIQV15 && window.PitchIQV15.queuePlayerCompare) window.PitchIQV15.queuePlayerCompare(pid);
+        if (window.PitchIQV8 && window.PitchIQV8.toast) window.PitchIQV8.toast("Queued for Player Compare", "ok");
+        if (window.PitchIQV9 && window.PitchIQV9.setPlayerMode) window.PitchIQV9.setPlayerMode("compare");
+      });
+    });
 
     el.querySelectorAll("[data-pl-id]").forEach(function (row) {
       row.addEventListener("click", function () {
@@ -1009,7 +1034,7 @@
           '</div>' +
           '<div style="text-align:right;">' +
             '<div style="font-size:10px;text-transform:uppercase;color:var(--text-muted);font-weight:700;">Season Rating</div>' +
-            '<span class="fm-rating fm-rating-lg ' + ratingClass(p.rating) + '" style="margin-top:3px;">' + p.rating.toFixed(2) + '</span><div style="display:flex;gap:5px;justify-content:flex-end;margin-top:6px;"><button id="pl-star-btn" class="star-btn' + (window.PitchIQV7 && window.PitchIQV7.isPlayerFav(p.id) ? ' active' : '') + '">&#9733;</button><button id="pl-share-btn" class="mini-btn">Share Card</button></div>' +
+            '<span class="fm-rating fm-rating-lg ' + ratingClass(p.rating) + '" style="margin-top:3px;">' + p.rating.toFixed(2) + '</span><div style="display:flex;gap:5px;justify-content:flex-end;margin-top:6px;"><button id="pl-star-btn" class="star-btn' + (window.PitchIQV7 && window.PitchIQV7.isPlayerFav(p.id) ? ' active' : '') + '" aria-label="Favorite player"><svg viewBox="0 0 24 24" width="13" height="13" fill="' + (window.PitchIQV7 && window.PitchIQV7.isPlayerFav(p.id) ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button><button id="pl-share-btn" class="mini-btn">Share</button></div>' +
           '</div>' +
         '</div>' +
 
@@ -1071,7 +1096,7 @@
               return '<div class="slip-item" style="cursor:pointer;" data-jump-match="' + esc(m.id) + '">' +
                 '<div>' +
                   '<div style="font-size:10.5px;color:var(--text-muted);">' + esc(m.comp) + ' R' + m.round + ' &bull; ' + esc(m.date) + '</div>' +
-                  '<div style="font-weight:700;font-size:12.5px;">' + esc(DATA.clubs[m.home].name) + ' ' + m.hs + ' - ' + m.as + ' ' + esc(DATA.clubs[m.away].name) + '</div>' +
+                  '<div style="font-weight:700;font-size:12.5px;">' + esc((DATA.clubs[m.home] && DATA.clubs[m.home].name) || m.home) + ' ' + m.hs + ' - ' + m.as + ' ' + esc((DATA.clubs[m.away] && DATA.clubs[m.away].name) || m.away) + '</div>' +
                 '</div>' +
                 '<span class="fm-rating ' + ratingClass(r.rating) + '">' + r.rating.toFixed(1) + '</span>' +
               '</div>';

@@ -20,6 +20,7 @@
     oddsFmt: saved.oddsFmt || "decimal",
     comp: "ALL",
     signal: "ALL",
+    quickFilter: "ALL",
     search: "",
     clubFilter: "ALL",
     monthFilter: "ALL",
@@ -97,10 +98,22 @@
     );
   }
 
+  function safeClub(code) {
+    return (DATA.clubs && DATA.clubs[code]) || { code: code || "?", name: code || "Unknown", short: code || "TBD", league: "PL", color: "#475569", color2: "#ffffff", elo: 1500, form: "", formPts: 0, poss: 50, press: 50, attXG: 1.3, defXG: 1.3, stadium: "TBD" };
+  }
+
+  function compName(comp) {
+    if (comp === "PL") return "Premier League";
+    if (comp === "LL") return "La Liga";
+    if (comp === "UCL") return "Champions League";
+    return comp;
+  }
+
   function compBadge(comp) {
     if (comp === "PL") return '<span class="tag tag-pl">Premier League</span>';
     if (comp === "LL") return '<span class="tag tag-ll">La Liga</span>';
-    return '<span class="tag tag-ucl">Champions League</span>';
+    if (comp === "UCL") return '<span class="tag tag-ucl">Champions League</span>';
+    return '<span class="tag tag-neutral">' + esc(comp) + '</span>';
   }
 
   function roundLabel(comp, r) {
@@ -147,12 +160,14 @@
     setView: setView,
     openClub: function (code) { state.selectedClub = code; if (window.PitchIQV8) window.PitchIQV8.setClubSubTab("profile"); setView("clubs"); },
     selectFixture: function (fxId) { state.selectedFixtureId = fxId; setView("matches"); },
+    openFixtureById: function (fxId) { state.selectedFixtureId = fxId; renderMatchesList(); renderInspector(); var ins = document.getElementById("match-inspector"); if (ins && window.innerWidth <= 900 && ins.scrollIntoView) ins.scrollIntoView({ behavior: "smooth", block: "start" }); },
+    getState: function () { return state; },
     addSlipPick: function (fixtureId, marketKey, label, prob) { toggleSlipPick(fixtureId, marketKey, label, prob); },
     getCurrentFilters: function () {
       return { comp: state.comp, signal: state.signal, club: state.clubFilter, month: state.monthFilter, round: state.roundFilter, search: state.search };
     },
     applyFilterPreset: function (p) {
-      state.comp = p.comp || "ALL";
+      state.comp = (p.comp === "PL" || p.comp === "LL" || p.comp === "UCL") ? p.comp : "ALL";
       state.signal = p.signal || "ALL";
       state.clubFilter = p.club || "ALL";
       state.monthFilter = p.month || "ALL";
@@ -206,10 +221,11 @@
       state.slip.splice(existing, 1);
     } else {
       var fx = getFixtureById(fixtureId);
+      if (!fx) return;
       state.slip.push({
         fixtureId: fixtureId,
         marketKey: marketKey,
-        match: DATA.clubs[fx.home].name + " vs " + DATA.clubs[fx.away].name,
+        match: safeClub(fx.home).name + " vs " + safeClub(fx.away).name,
         comp: fx.comp,
         label: label,
         prob: prob,
@@ -369,7 +385,8 @@
     if (!rSel) return;
     var rounds = {};
     DATA.fixtures.forEach(function (f) {
-      if (state.comp === "ALL" || f.comp === state.comp) {
+      var ok = (state.comp === "ALL" || f.comp === state.comp);
+      if (ok) {
         rounds[f.round] = true;
       }
     });
@@ -379,7 +396,7 @@
     keys.forEach(function (k) {
       var opt = document.createElement("option");
       opt.value = String(k);
-      opt.textContent = (state.comp === "UCL" && k >= 9) ? roundLabel("UCL", k) : ("Round " + k);
+      opt.textContent = (state.comp === "UCL" && k >= 9) ? roundLabel(state.comp, k) : ("Round " + k);
       rSel.appendChild(opt);
     });
     rSel.value = keys.indexOf(Number(prev)) >= 0 ? String(prev) : "ALL";
@@ -388,28 +405,38 @@
 
   function getFilteredFixtures() {
     var q = state.search.trim().toLowerCase();
+    var v15 = window.PitchIQV15;
+    var pastKeys = v15 && v15.buildPastKeySet ? v15.buildPastKeySet() : {};
+    var todayStartMs = v15 && v15.getTodayStart ? v15.getTodayStart().getTime() : 0;
+    var _minConfEl = document.getElementById("v12-min-conf");
+    var _minConf = _minConfEl ? (Number(_minConfEl.value || 0) / 100) : 0;
+
     return DATA.fixtures.filter(function (fx) {
+      if (!fx) return false;
+      if (v15 && v15.isFixtureCompleted && v15.isFixtureCompleted(fx, pastKeys)) return false;
+      if (todayStartMs && v15 && v15.parseLocalDate) {
+        var fd = v15.parseLocalDate(fx.date);
+        if (fd && fd.getTime() < todayStartMs) return false;
+      }
       if (state.comp !== "ALL" && fx.comp !== state.comp) return false;
       if (state.clubFilter !== "ALL" && fx.home !== state.clubFilter && fx.away !== state.clubFilter) return false;
       if (state.monthFilter !== "ALL" && fx.date.slice(0, 7) !== state.monthFilter) return false;
       if (state.roundFilter !== "ALL" && String(fx.round) !== state.roundFilter) return false;
       if (q) {
-        var hn = DATA.clubs[fx.home].name.toLowerCase();
-        var an = DATA.clubs[fx.away].name.toLowerCase();
+        var hn = safeClub(fx.home).name.toLowerCase();
+        var an = safeClub(fx.away).name.toLowerCase();
         var vn = (fx.venue || "").toLowerCase();
         if (hn.indexOf(q) < 0 && an.indexOf(q) < 0 && vn.indexOf(q) < 0 && fx.home.toLowerCase().indexOf(q) < 0 && fx.away.toLowerCase().indexOf(q) < 0) return false;
       }
-      var _minConfEl = document.getElementById("v12-min-conf"); var _minConf = _minConfEl ? (Number(_minConfEl.value || 0) / 100) : 0;
-      if (_minConf > 0) {
-        var _pc = ENG.predictMatch(fx.home, fx.away, { comp: fx.comp, round: fx.round, neutral: Boolean(fx.neutral) });
-        if (_pc.confidence < _minConf) return false;
-      }
+      var needsPred = (_minConf > 0) || (state.quickFilter !== "ALL") || (state.signal !== "ALL" && state.signal !== "FAV");
+      var pred = needsPred ? ENG.predictMatch(fx.home, fx.away, { comp: fx.comp, round: fx.round, neutral: Boolean(fx.neutral), knockout: Boolean(fx.knockout), leg: fx.leg }) : null;
+      if (_minConf > 0 && (!pred || pred.confidence < _minConf)) return false;
+      if (state.quickFilter !== "ALL" && v15 && v15.matchesQuickFilter && !v15.matchesQuickFilter(pred, state.quickFilter)) return false;
       if (state.signal !== "ALL") {
-        var p = ENG.predictMatch(fx.home, fx.away, { comp: fx.comp, round: fx.round, neutral: Boolean(fx.neutral), knockout: Boolean(fx.knockout), leg: fx.leg });
-        if (state.signal === "HIGH" && p.confidence < 0.62) return false;
-        if (state.signal === "BTTS" && p.btts < 0.56) return false;
-        if (state.signal === "OVER25" && p.overs.o25 < 0.60) return false;
-        if (state.signal === "UPSET" && !p.isUpsetAlert) return false;
+        if (state.signal === "HIGH" && (!pred || pred.confidence < 0.62)) return false;
+        if (state.signal === "BTTS" && (!pred || pred.btts < 0.56)) return false;
+        if (state.signal === "OVER25" && (!pred || pred.overs.o25 < 0.60)) return false;
+        if (state.signal === "UPSET" && (!pred || !pred.isUpsetAlert)) return false;
         if (state.signal === "FAV" && window.PitchIQV7 && !window.PitchIQV7.isClubFav(fx.home) && !window.PitchIQV7.isClubFav(fx.away)) return false;
       }
       return true;
@@ -430,8 +457,9 @@
     el.innerHTML = picks.map(function (fx) {
       var pred = ENG.predictMatch(fx.home, fx.away, { comp: fx.comp, round: fx.round, neutral: Boolean(fx.neutral), knockout: Boolean(fx.knockout), leg: fx.leg });
       var ko = ENG.formatKickoff(fx.date, fx.timeIST, state.tz);
+      var cName = compName(fx.comp);
       return '<div class="spot-card" data-select-fx="' + esc(fx.id) + '">' +
-        '<div class="spot-head"><span>' + esc(fx.comp === "UCL" ? "Champions League" : (fx.comp === "PL" ? "Premier League" : "La Liga")) + '</span><span>' + esc(ko.dateLabel) + '</span></div>' +
+        '<div class="spot-head"><span>' + esc(cName) + '</span><span>' + esc(ko.dateLabel) + '</span></div>' +
         '<div class="spot-teams">' +
           '<span style="display:flex;align-items:center;gap:5px;">' + shieldSVG(fx.home, 20) + esc(fx.home) + '</span>' +
           '<span class="spot-score">' + esc(pred.topScore.label) + '</span>' +
@@ -475,7 +503,7 @@
 
     var lastDateHdr = "";
     listEl.innerHTML = slice.map(function (fx) {
-      var h = DATA.clubs[fx.home], a = DATA.clubs[fx.away];
+      var h = safeClub(fx.home), a = safeClub(fx.away);
       var mods = state.matchMods[fx.id] || {};
       var pred = ENG.predictMatch(fx.home, fx.away, {
         comp: fx.comp,
@@ -503,37 +531,46 @@
       var hasFatigue = (fatH && fatH.level === "Red") || (fatA && fatA.level === "Red");
       var inCmp = window.PitchIQV8 && window.PitchIQV8.isInCompare && window.PitchIQV8.isInCompare(fx.id);
 
-      return dateHdrHtml + '<div class="fx-card' + selCls + '" data-fx-id="' + esc(fx.id) + '">' +
-        '<div class="fx-meta">' +
-          '<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">' +
-            compBadge(fx.comp) +
-            '<span>' + esc(roundLabel(fx.comp, fx.round)) + (fx.leg ? (' (Leg ' + fx.leg + ')') : '') + '</span>' +
-            ((fx.knockout || (fx.comp === "UCL" && fx.round >= 9)) ? '<span class="tag tag-ko">Knockout</span>' : '') +
-            (fx.provisional ? '<span class="tag tag-prov">Provisional</span>' : '') +
-            (fx.neutral ? '<span class="tag tag-neutral">Neutral</span>' : '') +
-            (ov ? '<span class="tag tag-override">Custom Result</span>' : '') +
-            (hasFatigue ? '<span class="tag tag-fatigue" title="Red-Zone fixture congestion">Fatigue Alert</span>' : '') +
+      return dateHdrHtml + '<div class="fx-card fx-board' + selCls + '" data-fx-id="' + esc(fx.id) + '">' +
+        '<div class="fx-board-left">' +
+          compBadge(fx.comp) +
+          '<span class="fx-ko-time mono num">' + esc((ko.timeLabel || "").replace(/\s+/g, " ")) + '</span>' +
+          '<span class="fx-round-meta">' + esc(roundLabel(fx.comp, fx.round)) + (fx.leg ? (' · L' + fx.leg) : '') + '</span>' +
+        '</div>' +
+        '<div class="fx-board-center">' +
+          '<div class="fx-row">' +
+            '<div class="team-cell">' + shieldSVG(fx.home, 24) + '<div class="v15-team-stack"><span class="team-name">' + esc(h.name) + '</span>' + ((window.PitchIQV15 && window.PitchIQV15.buildFormMomentumHTML) ? window.PitchIQV15.buildFormMomentumHTML(h.form, true) : '') + '</div></div>' +
+            '<div class="score-pill mono num' + (ov ? ' is-override' : '') + '" title="Projected xG: ' + pred.lh.toFixed(2) + ' – ' + pred.la.toFixed(2) + '">' +
+              '<span>' + esc(centerLabel) + '</span>' +
+              '<small>' + pred.lh.toFixed(2) + ' – ' + pred.la.toFixed(2) + '</small>' +
+            '</div>' +
+            '<div class="team-cell away"><div class="v15-team-stack away"><span class="team-name">' + esc(a.name) + '</span>' + ((window.PitchIQV15 && window.PitchIQV15.buildFormMomentumHTML) ? window.PitchIQV15.buildFormMomentumHTML(a.form, true) : '') + '</div>' + shieldSVG(fx.away, 24) + '</div>' +
           '</div>' +
-          '<span>' + esc(ko.dateLabel) + ' &bull; ' + esc(ko.timeLabel) + '</span>' +
+          '<div class="fx-submeta">' +
+            '<span class="fx-venue">' + esc(fx.venue) + '</span>' +
+            '<span class="fx-mkts mono num">BTTS ' + pct(pred.btts, 0) + ' &middot; O2.5 ' + pct(pred.overs.o25, 0) + '</span>' +
+            ((fx.knockout || (fx.comp === "UCL" && fx.round >= 9)) ? '<span class="tag tag-ko">KO</span>' : '') +
+            (fx.provisional ? '<span class="tag tag-prov">Prov</span>' : '') +
+            (fx.neutral ? '<span class="tag tag-neutral">Neutral</span>' : '') +
+            (ov ? '<span class="tag tag-override">Custom</span>' : '') +
+            (hasFatigue ? '<span class="tag tag-fatigue" title="Heavy fixture congestion">Fatigue</span>' : '') +
+          '</div>' +
         '</div>' +
-        '<div class="fx-row">' +
-          '<div class="team-cell">' + shieldSVG(fx.home, 26) + '<span class="team-name">' + esc(h.name) + '</span></div>' +
-          '<div class="score-pill" style="' + (ov ? 'border-color:var(--win);color:var(--win);' : '') + '">' + esc(centerLabel) + '</div>' +
-          '<div class="team-cell away"><span class="team-name">' + esc(a.name) + '</span>' + shieldSVG(fx.away, 26) + '</div>' +
-        '</div>' +
-        '<div class="prob-bar">' +
-          '<div class="pb-h" style="width:' + (pred.pHome * 100).toFixed(1) + '%"></div>' +
-          '<div class="pb-d" style="width:' + (pred.pDraw * 100).toFixed(1) + '%"></div>' +
-          '<div class="pb-a" style="width:' + (pred.pAway * 100).toFixed(1) + '%"></div>' +
-        '</div>' +
-        '<div class="prob-labels">' +
-          '<span>H ' + pct(pred.pHome, 0) + ' (' + ENG.formatOdds(pred.pHome, state.oddsFmt) + ')</span>' +
-          '<span>D ' + pct(pred.pDraw, 0) + '</span>' +
-          '<span>A ' + pct(pred.pAway, 0) + ' (' + ENG.formatOdds(pred.pAway, state.oddsFmt) + ')</span>' +
-        '</div>' +
-        '<div class="fx-foot">' +
-          '<span>' + esc(fx.venue) + ' &bull; BTTS ' + pct(pred.btts, 0) + ' &bull; O2.5 ' + pct(pred.overs.o25, 0) + '</span>' +
-          '<button class="mini-btn' + (inCmp ? ' active' : '') + '" data-cmp-toggle="' + esc(fx.id) + '">' + (inCmp ? 'Comparing' : '+ Compare') + '</button>' +
+        '<div class="fx-board-right">' +
+          '<div class="prob-labels mono num">' +
+            '<span class="pl-h">' + pct(pred.pHome, 0) + '</span>' +
+            '<span class="pl-d">' + pct(pred.pDraw, 0) + '</span>' +
+            '<span class="pl-a">' + pct(pred.pAway, 0) + '</span>' +
+          '</div>' +
+          '<div class="prob-bar">' +
+            '<div class="pb-h" style="width:' + (pred.pHome * 100).toFixed(1) + '%"></div>' +
+            '<div class="pb-d" style="width:' + (pred.pDraw * 100).toFixed(1) + '%"></div>' +
+            '<div class="pb-a" style="width:' + (pred.pAway * 100).toFixed(1) + '%"></div>' +
+          '</div>' +
+          '<div class="fx-right-foot">' +
+            '<span class="mono num">' + ENG.formatOdds(pred.pHome, state.oddsFmt) + ' &middot; ' + ENG.formatOdds(pred.pAway, state.oddsFmt) + '</span>' +
+            '<button class="mini-btn' + (inCmp ? ' active' : '') + '" data-cmp-toggle="' + esc(fx.id) + '">' + (inCmp ? 'In Desk' : '+ Cmp') + '</button>' +
+          '</div>' +
         '</div>' +
       '</div>';
     }).join("");
@@ -573,7 +610,7 @@
     var fx = getFixtureById(state.selectedFixtureId);
     if (!fx) return;
 
-    var h = DATA.clubs[fx.home], a = DATA.clubs[fx.away];
+    var h = safeClub(fx.home), a = safeClub(fx.away);
     var mods = state.matchMods[fx.id] || {};
     var pred = ENG.predictMatch(fx.home, fx.away, {
       comp: fx.comp,
@@ -708,19 +745,26 @@
     box.innerHTML =
       '<div class="card">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">' +
-          '<div>' + compBadge(fx.comp) + ' <span style="font-size:11.5px;color:var(--text-muted);">' + esc(roundLabel(fx.comp, fx.round)) + (fx.leg ? (' &bull; Leg ' + fx.leg) : '') + '</span></div>' +
+          '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' + compBadge(fx.comp) + ' <span style="font-size:11.5px;color:var(--text-muted);">' + esc(roundLabel(fx.comp, fx.round)) + (fx.leg ? (' &bull; Leg ' + fx.leg) : '') + '</span>' + ((window.PitchIQV15 && window.PitchIQV15.buildTimingBadgeHTML) ? window.PitchIQV15.buildTimingBadgeHTML(fx, pred) : '') + '</div>' +
           '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span style="font-size:11.5px;color:var(--text-muted);">' + esc(ko.dateLabel) + ' &bull; ' + esc(ko.timeLabel) + '</span><button id="insp-ics-btn" class="mini-btn" title="Download calendar invite">.ics</button><button id="insp-copy-btn" class="mini-btn" title="Copy match summary text">Copy</button><button id="insp-print-btn" class="mini-btn" title="Print match card">Print</button><button id="insp-share-btn" class="mini-btn" title="Download shareable PNG card">Share</button></div>' +
         '</div>' +
         '<div class="hero-match">' +
-          '<div class="hero-club">' + shieldSVG(fx.home, 46) + '<strong>' + esc(h.name) + '</strong><span>Elo ' + h.elo + ' &bull; ' + esc(h.form) + '</span></div>' +
-          '<div><div class="hero-xg">' + pred.lh.toFixed(2) + ' - ' + pred.la.toFixed(2) + '</div><div class="hero-sub">Projected xG</div><div style="margin-top:4px;"><span class="tag tag-override">Pick: ' + esc(pred.topScore.label) + '</span></div></div>' +
-          '<div class="hero-club">' + shieldSVG(fx.away, 46) + '<strong>' + esc(a.name) + '</strong><span>Elo ' + a.elo + ' &bull; ' + esc(a.form) + '</span></div>' +
+          '<svg class="pitch-watermark" viewBox="0 0 400 140" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+            '<line x1="200" y1="0" x2="200" y2="140"/>' +
+            '<circle cx="200" cy="70" r="34"/>' +
+            '<circle cx="200" cy="70" r="2.2" fill="currentColor" stroke="none"/>' +
+            '<rect x="-2" y="26" width="52" height="88"/>' +
+            '<rect x="350" y="26" width="52" height="88"/>' +
+          '</svg>' +
+          '<div class="hero-club">' + shieldSVG(fx.home, 46) + '<strong>' + esc(h.name) + '</strong><span class="mono num">Elo ' + h.elo + ' &middot; ' + esc(h.form) + '</span></div>' +
+          '<div class="hero-center"><div class="hero-xg mono num">' + pred.lh.toFixed(2) + ' – ' + pred.la.toFixed(2) + '</div><div class="hero-sub">Expected Goals</div><div style="margin-top:5px;"><span class="tag tag-override mono num">Pick ' + esc(pred.topScore.label) + '</span></div></div>' +
+          '<div class="hero-club">' + shieldSVG(fx.away, 46) + '<strong>' + esc(a.name) + '</strong><span class="mono num">Elo ' + a.elo + ' &middot; ' + esc(a.form) + '</span></div>' +
         '</div>' +
-        '<div style="font-size:11px;color:var(--text-dim);text-align:center;margin-top:6px;">' + esc(fx.venue) + ' &bull; Click a probability box below to add to Accumulator Slip</div>' +
+        '<div style="font-size:11px;color:var(--text-dim);text-align:center;margin-top:8px;">' + esc(fx.venue) + ' &middot; Select an outcome below to add to Slip</div>' +
         '<div class="prob-triad">' +
-          '<div class="pt-box" data-add-slip="home"><div class="lbl">' + esc(h.code) + ' Win</div><div class="val" style="color:var(--win);">' + pct(pred.pHome, 1) + '</div><div class="odd">' + ENG.formatOdds(pred.pHome, state.oddsFmt) + '</div></div>' +
-          '<div class="pt-box" data-add-slip="draw"><div class="lbl">Draw</div><div class="val" style="color:var(--draw);">' + pct(pred.pDraw, 1) + '</div><div class="odd">' + ENG.formatOdds(pred.pDraw, state.oddsFmt) + '</div></div>' +
-          '<div class="pt-box" data-add-slip="away"><div class="lbl">' + esc(a.code) + ' Win</div><div class="val" style="color:var(--accent);">' + pct(pred.pAway, 1) + '</div><div class="odd">' + ENG.formatOdds(pred.pAway, state.oddsFmt) + '</div></div>' +
+          '<div class="pt-box" data-add-slip="home"><div class="lbl">' + esc(h.code) + ' Win</div><div class="val mono num" style="color:var(--win);">' + pct(pred.pHome, 1) + '</div><div class="odd mono num">' + ENG.formatOdds(pred.pHome, state.oddsFmt) + '</div></div>' +
+          '<div class="pt-box" data-add-slip="draw"><div class="lbl">Draw</div><div class="val mono num" style="color:var(--draw);">' + pct(pred.pDraw, 1) + '</div><div class="odd mono num">' + ENG.formatOdds(pred.pDraw, state.oddsFmt) + '</div></div>' +
+          '<div class="pt-box" data-add-slip="away"><div class="lbl">' + esc(a.code) + ' Win</div><div class="val mono num" style="color:var(--away);">' + pct(pred.pAway, 1) + '</div><div class="odd mono num">' + ENG.formatOdds(pred.pAway, state.oddsFmt) + '</div></div>' +
         '</div>' +
         '<div class="sub-tabs">' +
           '<button class="sub-tab' + (state.inspectorTab === "brief" ? ' active' : '') + '" data-itab="brief">Brief</button>' +
@@ -842,7 +886,7 @@
     var prB = document.getElementById("insp-print-btn");
     if (prB) prB.addEventListener("click", function () { window.print(); });
     var shB = document.getElementById("insp-share-btn");
-    if (shB) shB.addEventListener("click", function () { if (window.PitchIQV7) window.PitchIQV7.shareMatchCard(fx.home, fx.away, pred, (fx.comp === "UCL" ? "Champions League" : (fx.comp === "PL" ? "Premier League" : "La Liga")) + " • " + roundLabel(fx.comp, fx.round) + " • " + ko.dateLabel); });
+    if (shB) shB.addEventListener("click", function () { if (window.PitchIQV7) window.PitchIQV7.shareMatchCard(fx.home, fx.away, pred, compName(fx.comp) + " • " + roundLabel(fx.comp, fx.round) + " • " + ko.dateLabel); });
   }
 
   function renderModelBacktestPanel() {
@@ -858,6 +902,7 @@
 
   function renderMatchesView() {
     populateMatchFilterOptions();
+    if (window.PitchIQV15 && window.PitchIQV15.renderTicker) window.PitchIQV15.renderTicker();
     renderModelBacktestPanel();
     renderSpotlight();
     renderMatchesList();
@@ -879,7 +924,7 @@
       return f && f.comp === comp;
     }).length;
     var ovLabel = document.getElementById("sim-ov-label");
-    if (ovLabel) ovLabel.textContent = ovCount + " custom override(s) active in " + (comp === "PL" ? "Premier League" : (comp === "LL" ? "La Liga" : "Champions League"));
+    if (ovLabel) ovLabel.textContent = ovCount + " custom override(s) active in " + compName(comp);
 
     var chartEl = document.getElementById("table-chart");
     var tblEl = document.getElementById("table-output");
@@ -899,14 +944,14 @@
     if (state.simMode === "current") {
       var rows = DATA.standings[comp] || [];
       if (chartEl) chartEl.innerHTML = renderTopBarSVG(rows.slice(0, 6).map(function (r) {
-        return { code: r.code, label: DATA.clubs[r.code].name, val: r.pts, color: DATA.clubs[r.code].color };
+        return { code: r.code, label: safeClub(r.code).name, val: r.pts, color: safeClub(r.code).color };
       }), "Current Points Leaders (" + DATA.asOf + ")");
       tblEl.innerHTML = '<table class="data-table"><thead><tr><th>#</th><th>Club</th><th class="num">P</th><th class="num">W</th><th class="num">D</th><th class="num">L</th><th class="num">GF</th><th class="num">GA</th><th class="num">GD</th><th class="num">Pts</th></tr></thead><tbody>' +
         rows.map(function (r, idx) {
           var z = zoneClass(comp, idx + 1, rows.length);
           var gd = r.gf - r.ga;
           return '<tr><td><span class="zone-bar ' + z + '"></span>' + (idx + 1) + '</td>' +
-            '<td><span style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;" data-jump-club="' + esc(r.code) + '">' + shieldSVG(r.code, 22) + '<strong>' + esc(DATA.clubs[r.code].name) + '</strong></span></td>' +
+            '<td><span style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;" data-jump-club="' + esc(r.code) + '">' + shieldSVG(r.code, 22) + '<strong>' + esc(safeClub(r.code).name) + '</strong></span></td>' +
             '<td class="num">' + r.p + '</td><td class="num">' + r.w + '</td><td class="num">' + r.d + '</td><td class="num">' + r.l + '</td>' +
             '<td class="num">' + r.gf + '</td><td class="num">' + r.ga + '</td><td class="num">' + (gd >= 0 ? "+" + gd : gd) + '</td>' +
             '<td class="num"><strong>' + r.pts + '</strong></td></tr>';
@@ -919,7 +964,7 @@
           var z = zoneClass(comp, r.projRank, aRows.length);
           var dTxt = r.delta > 0 ? '<span style="color:var(--win);">+' + r.delta + '</span>' : (r.delta < 0 ? '<span style="color:var(--loss);">' + r.delta + '</span>' : '<span style="color:var(--text-dim);">0</span>');
           return '<tr><td><span class="zone-bar ' + z + '"></span>' + r.projRank + '</td><td>' + dTxt + '</td>' +
-            '<td><span style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;" data-jump-club="' + esc(r.code) + '">' + shieldSVG(r.code, 22) + '<strong>' + esc(DATA.clubs[r.code].name) + '</strong></span></td>' +
+            '<td><span style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;" data-jump-club="' + esc(r.code) + '">' + shieldSVG(r.code, 22) + '<strong>' + esc(safeClub(r.code).name) + '</strong></span></td>' +
             '<td class="num">' + r.currPts + '</td><td class="num">' + r.remGames + '</td><td class="num">+' + r.xPtsRem.toFixed(1) + '</td>' +
             '<td class="num">' + r.projGf.toFixed(1) + '</td><td class="num">' + r.projGa.toFixed(1) + '</td><td class="num">' + (r.projGd >= 0 ? "+" : "") + r.projGd.toFixed(1) + '</td>' +
             '<td class="num"><strong>' + r.projPts.toFixed(1) + '</strong></td></tr>';
@@ -933,7 +978,7 @@
         return;
       }
       chartEl.innerHTML = renderTopBarSVG(mcRows.slice(0, 6).map(function (r) {
-        return { code: r.code, label: DATA.clubs[r.code].name, val: r.titlePct, suffix: "%", color: DATA.clubs[r.code].color };
+        return { code: r.code, label: safeClub(r.code).name, val: r.titlePct, suffix: "%", color: safeClub(r.code).color };
       }), "Title Probability Leaders (" + state.simRuns + " Simulated Seasons)");
 
       if (comp === "UCL") {
@@ -941,7 +986,7 @@
           mcRows.map(function (r, idx) {
             var z = zoneClass(comp, idx + 1, mcRows.length);
             return '<tr><td><span class="zone-bar ' + z + '"></span>' + (idx + 1) + '</td>' +
-              '<td><span style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;" data-jump-club="' + esc(r.code) + '">' + shieldSVG(r.code, 22) + '<strong>' + esc(DATA.clubs[r.code].name) + '</strong></span></td>' +
+              '<td><span style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;" data-jump-club="' + esc(r.code) + '">' + shieldSVG(r.code, 22) + '<strong>' + esc(safeClub(r.code).name) + '</strong></span></td>' +
               '<td class="num"><strong>' + r.avgPts.toFixed(1) + '</strong></td><td class="num">' + r.minPts + '-' + r.maxPts + '</td>' +
               '<td class="num">' + r.titlePct.toFixed(1) + '%</td><td class="num" style="color:var(--win);">' + r.top8Pct.toFixed(1) + '%</td>' +
               '<td class="num" style="color:var(--draw);">' + r.playoffPct.toFixed(1) + '%</td><td class="num" style="color:var(--loss);">' + r.relPct.toFixed(1) + '%</td></tr>';
@@ -951,7 +996,7 @@
           mcRows.map(function (r, idx) {
             var z = zoneClass(comp, idx + 1, mcRows.length);
             return '<tr><td><span class="zone-bar ' + z + '"></span>' + (idx + 1) + '</td>' +
-              '<td><span style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;" data-jump-club="' + esc(r.code) + '">' + shieldSVG(r.code, 22) + '<strong>' + esc(DATA.clubs[r.code].name) + '</strong></span></td>' +
+              '<td><span style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;" data-jump-club="' + esc(r.code) + '">' + shieldSVG(r.code, 22) + '<strong>' + esc(safeClub(r.code).name) + '</strong></span></td>' +
               '<td class="num"><strong>' + r.avgPts.toFixed(1) + '</strong></td><td class="num">' + r.minPts + '-' + r.maxPts + '</td>' +
               '<td class="num" style="color:var(--win);">' + r.titlePct.toFixed(1) + '%</td><td class="num" style="color:var(--accent);">' + r.top4Pct.toFixed(1) + '%</td>' +
               '<td class="num" style="color:var(--draw);">' + r.top6Pct.toFixed(1) + '%</td><td class="num" style="color:var(--loss);">' + r.relPct.toFixed(1) + '%</td></tr>';
@@ -987,7 +1032,7 @@
       var wCur = (r.currPts / maxP) * 100;
       var wRem = (r.xPtsRem / maxP) * 100;
       out += '<div style="margin-bottom:7px;">' +
-        '<div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:2px;"><span><strong>' + esc(DATA.clubs[r.code].name) + '</strong></span><span>' + r.currPts + ' + ' + r.xPtsRem.toFixed(1) + ' = <strong>' + r.projPts.toFixed(1) + ' pts</strong></span></div>' +
+        '<div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:2px;"><span><strong>' + esc(safeClub(r.code).name) + '</strong></span><span class="num">' + r.currPts + ' + ' + r.xPtsRem.toFixed(1) + ' = <strong>' + r.projPts.toFixed(1) + ' pts</strong></span></div>' +
         '<div style="display:flex;height:12px;background:var(--bg-input);border-radius:6px;overflow:hidden;">' +
           '<div style="width:' + wCur.toFixed(1) + '%;background:var(--accent);"></div>' +
           '<div style="width:' + wRem.toFixed(1) + '%;background:var(--win);"></div>' +
@@ -1016,12 +1061,12 @@
     if (state.simMode === "monte" && state.mcCache[comp + "_" + state.simRuns]) {
       var mr = state.mcCache[comp + "_" + state.simRuns];
       csv = "Rank,Code,Club,AvgPts,TitlePct,Top4Pct,Top6Pct,RelPct\n" + mr.map(function (r, i) {
-        return [i + 1, r.code, '"' + DATA.clubs[r.code].name + '"', r.avgPts.toFixed(2), r.titlePct.toFixed(1), r.top4Pct.toFixed(1), r.top6Pct.toFixed(1), r.relPct.toFixed(1)].join(",");
+        return [i + 1, r.code, '"' + safeClub(r.code).name + '"', r.avgPts.toFixed(2), r.titlePct.toFixed(1), r.top4Pct.toFixed(1), r.top6Pct.toFixed(1), r.relPct.toFixed(1)].join(",");
       }).join("\n");
     } else {
       var ar = ENG.computeAnalyticalTable(comp, state.overrides);
       csv = "Rank,Code,Club,CurrentPts,Remaining,ExpAdded,FinalXPts,ProjGD\n" + ar.map(function (r) {
-        return [r.projRank, r.code, '"' + DATA.clubs[r.code].name + '"', r.currPts, r.remGames, r.xPtsRem.toFixed(2), r.projPts.toFixed(2), r.projGd.toFixed(2)].join(",");
+        return [r.projRank, r.code, '"' + safeClub(r.code).name + '"', r.currPts, r.remGames, r.xPtsRem.toFixed(2), r.projPts.toFixed(2), r.projGd.toFixed(2)].join(",");
       }).join("\n");
     }
     var blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -1063,10 +1108,10 @@
         shieldSVG(club.code, 58) +
         '<div>' +
           '<h2 style="margin:0;font-size:22px;">' + esc(club.name) + '</h2>' +
-          '<div style="color:var(--text-muted);font-size:12.5px;">' + esc(club.stadium) + ' &bull; ' + (club.league === "PL" ? "Premier League" : (club.league === "LL" ? "La Liga" : "Champions League")) + (club.inUCL && club.league !== "UCL" ? " + UCL" : "") + '</div>' +
-          '<div style="display:flex;gap:4px;margin-top:6px;">' + club.form.split("").map(function (ch) {
-            return '<span class="form-badge f-' + ch + '">' + ch + '</span>';
-          }).join("") + '</div>' +
+          '<div style="color:var(--text-muted);font-size:12.5px;">' + esc(club.stadium) + ' &bull; ' + esc(compName(club.league)) + (club.inUCL && club.league !== "UCL" ? " + UCL" : "") + '</div>' +
+          '<div style="display:flex;gap:6px;align-items:center;margin-top:6px;">' +
+            ((window.PitchIQV15 && window.PitchIQV15.buildFormMomentumHTML) ? window.PitchIQV15.buildFormMomentumHTML(club.form, false) : club.form.split("").map(function (ch) { return '<span class="form-badge f-' + ch + '">' + ch + '</span>'; }).join("")) +
+          '</div>' +
         '</div>' +
       '</div>' +
       '<div style="display:flex;gap:16px;flex-wrap:wrap;">' +
@@ -1076,7 +1121,7 @@
         '<div><div class="kpi-label">Avg Run-In FDR</div><div style="font-size:20px;font-weight:800;">' + avgFDR.toFixed(2) + ' / 5</div></div>' +
         '<div><div class="kpi-label">Proj. Added Pts</div><div style="font-size:20px;font-weight:800;color:var(--accent);">+' + projAdd.toFixed(1) + '</div></div>' +
         '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' +
-          '<button id="club-fav-btn" class="star-btn' + (window.PitchIQV7 && window.PitchIQV7.isClubFav(club.code) ? ' active' : '') + '">&#9733; ' + (window.PitchIQV7 && window.PitchIQV7.isClubFav(club.code) ? 'Favorited' : 'Favorite') + '</button>' +
+          '<button id="club-fav-btn" class="star-btn' + (window.PitchIQV7 && window.PitchIQV7.isClubFav(club.code) ? ' active' : '') + '"><svg viewBox="0 0 24 24" width="12" height="12" fill="' + (window.PitchIQV7 && window.PitchIQV7.isClubFav(club.code) ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1.5px;margin-right:4px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>' + (window.PitchIQV7 && window.PitchIQV7.isClubFav(club.code) ? 'Saved' : 'Follow') + '</button>' +
           '<button id="club-pin-btn" class="mini-btn">Pin Countdown</button>' +
           '<button id="club-ics-btn" class="mini-btn">Run-In (.ics)</button>' +
         '</div>' +
@@ -1184,7 +1229,7 @@
       DATA.fixtures.forEach(function (f) {
         var opt = document.createElement("option");
         opt.value = f.id;
-        opt.textContent = "[" + f.comp + "] " + DATA.clubs[f.home].name + " vs " + DATA.clubs[f.away].name + " (" + f.date + ")";
+        opt.textContent = "[" + f.comp + "] " + safeClub(f.home).name + " vs " + safeClub(f.away).name + " (" + f.date + ")";
         fxSel.appendChild(opt);
       });
     }
@@ -1252,7 +1297,7 @@
         return {
           fixtureId: it.fx.id,
           marketKey: it.side,
-          match: DATA.clubs[it.fx.home].name + " vs " + DATA.clubs[it.fx.away].name,
+          match: safeClub(it.fx.home).name + " vs " + safeClub(it.fx.away).name,
           comp: it.fx.comp,
           label: it.lbl,
           prob: it.prob,
@@ -1296,14 +1341,21 @@
 
     document.getElementById("h2h-result-card").innerHTML =
       '<div class="hero-match">' +
-        '<div class="hero-club">' + shieldSVG(h.code, 50) + '<strong>' + esc(h.name) + '</strong><span>Elo ' + h.elo + '</span></div>' +
-        '<div><div class="hero-xg">' + pred.lh.toFixed(2) + ' - ' + pred.la.toFixed(2) + '</div><div class="hero-sub">Projected Expected Goals</div><div style="margin-top:4px;"><span class="tag tag-override">Likely: ' + esc(pred.topScore.label) + '</span></div></div>' +
-        '<div class="hero-club">' + shieldSVG(a.code, 50) + '<strong>' + esc(a.name) + '</strong><span>Elo ' + a.elo + '</span></div>' +
+        '<svg class="pitch-watermark" viewBox="0 0 400 140" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+          '<line x1="200" y1="0" x2="200" y2="140"/>' +
+          '<circle cx="200" cy="70" r="34"/>' +
+          '<circle cx="200" cy="70" r="2.2" fill="currentColor" stroke="none"/>' +
+          '<rect x="-2" y="26" width="52" height="88"/>' +
+          '<rect x="350" y="26" width="52" height="88"/>' +
+        '</svg>' +
+        '<div class="hero-club">' + shieldSVG(h.code, 50) + '<strong>' + esc(h.name) + '</strong><span class="mono num">Elo ' + h.elo + '</span></div>' +
+        '<div class="hero-center"><div class="hero-xg mono num">' + pred.lh.toFixed(2) + ' – ' + pred.la.toFixed(2) + '</div><div class="hero-sub">Expected Goals</div><div style="margin-top:5px;"><span class="tag tag-override mono num">Likely ' + esc(pred.topScore.label) + '</span></div></div>' +
+        '<div class="hero-club">' + shieldSVG(a.code, 50) + '<strong>' + esc(a.name) + '</strong><span class="mono num">Elo ' + a.elo + '</span></div>' +
       '</div>' +
       '<div class="prob-triad">' +
-        '<div class="pt-box"><div class="lbl">' + esc(h.code) + ' Win</div><div class="val" style="color:var(--win);">' + pct(pred.pHome) + '</div><div class="odd">' + ENG.formatOdds(pred.pHome, state.oddsFmt) + '</div></div>' +
-        '<div class="pt-box"><div class="lbl">Draw</div><div class="val" style="color:var(--draw);">' + pct(pred.pDraw) + '</div><div class="odd">' + ENG.formatOdds(pred.pDraw, state.oddsFmt) + '</div></div>' +
-        '<div class="pt-box"><div class="lbl">' + esc(a.code) + ' Win</div><div class="val" style="color:var(--accent);">' + pct(pred.pAway) + '</div><div class="odd">' + ENG.formatOdds(pred.pAway, state.oddsFmt) + '</div></div>' +
+        '<div class="pt-box"><div class="lbl">' + esc(h.code) + ' Win</div><div class="val mono num" style="color:var(--win);">' + pct(pred.pHome) + '</div><div class="odd mono num">' + ENG.formatOdds(pred.pHome, state.oddsFmt) + '</div></div>' +
+        '<div class="pt-box"><div class="lbl">Draw</div><div class="val mono num" style="color:var(--draw);">' + pct(pred.pDraw) + '</div><div class="odd mono num">' + ENG.formatOdds(pred.pDraw, state.oddsFmt) + '</div></div>' +
+        '<div class="pt-box"><div class="lbl">' + esc(a.code) + ' Win</div><div class="val mono num" style="color:var(--away);">' + pct(pred.pAway) + '</div><div class="odd mono num">' + ENG.formatOdds(pred.pAway, state.oddsFmt) + '</div></div>' +
       '</div>' +
       '<div class="stat-grid">' +
         '<div class="stat-box"><span>Both Teams to Score</span><strong>' + pct(pred.btts) + '</strong></div>' +
@@ -1457,6 +1509,11 @@
       });
     });
 
+    var cmdModalEl = document.getElementById("cmd-modal");
+    var apiModalEl = document.getElementById("api-modal");
+    if (cmdModalEl) cmdModalEl.addEventListener("click", function (ev) { if (ev.target === cmdModalEl) closeCmdPalette(); });
+    if (apiModalEl) apiModalEl.addEventListener("click", function (ev) { if (ev.target === apiModalEl) apiModalEl.classList.remove("open"); });
+
     document.addEventListener("keydown", function (e) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -1464,17 +1521,27 @@
       } else if (e.key === "Escape") {
         closeCmdPalette();
         closeDrawer();
-        document.getElementById("api-modal").classList.remove("open");
+        if (apiModalEl) apiModalEl.classList.remove("open");
       }
     });
 
-    // Matches filters
+    // Matches filters (Core 3: ALL, PL, LL, UCL)
     document.querySelectorAll("[data-comp-pill]").forEach(function (b) {
       b.addEventListener("click", function () {
         state.comp = b.getAttribute("data-comp-pill");
         state.page = 1;
         document.querySelectorAll("[data-comp-pill]").forEach(function (x) { x.classList.toggle("active", x === b); });
         updateRoundOptions();
+        renderMatchesList();
+      });
+    });
+    // High-Conviction Quick-Filters (Locks 65%+, Goals O2.5 60%+, BTTS Likely, Upset Watch)
+    document.querySelectorAll("[data-qf-pill]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var val = b.getAttribute("data-qf-pill");
+        state.quickFilter = (state.quickFilter === val && val !== "ALL") ? "ALL" : val;
+        state.page = 1;
+        document.querySelectorAll("[data-qf-pill]").forEach(function (x) { x.classList.toggle("active", x.getAttribute("data-qf-pill") === state.quickFilter); });
         renderMatchesList();
       });
     });
@@ -1487,10 +1554,19 @@
         renderMatchesList();
       });
     });
-    document.getElementById("filter-search").addEventListener("input", function (e) { state.search = e.target.value; state.page = 1; renderMatchesList(); });
-    document.getElementById("filter-club").addEventListener("change", function (e) { state.clubFilter = e.target.value; state.page = 1; renderMatchesList(); });
-    document.getElementById("filter-month").addEventListener("change", function (e) { state.monthFilter = e.target.value; state.page = 1; renderMatchesList(); });
-    document.getElementById("filter-round").addEventListener("change", function (e) { state.roundFilter = e.target.value; state.page = 1; renderMatchesList(); });
+    var searchTimer = null;
+    var fSearchEl = document.getElementById("filter-search");
+    if (fSearchEl) fSearchEl.addEventListener("input", function (e) {
+      var v = e.target.value;
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(function () { state.search = v; state.page = 1; renderMatchesList(); }, 120);
+    });
+    var fClubEl = document.getElementById("filter-club");
+    if (fClubEl) fClubEl.addEventListener("change", function (e) { state.clubFilter = e.target.value; state.page = 1; renderMatchesList(); });
+    var fMonthEl = document.getElementById("filter-month");
+    if (fMonthEl) fMonthEl.addEventListener("change", function (e) { state.monthFilter = e.target.value; state.page = 1; renderMatchesList(); });
+    var fRoundEl = document.getElementById("filter-round");
+    if (fRoundEl) fRoundEl.addEventListener("change", function (e) { state.roundFilter = e.target.value; state.page = 1; renderMatchesList(); });
     var mcSl = document.getElementById("v12-min-conf");
     if (mcSl) mcSl.addEventListener("input", function (e) { var lb = document.getElementById("v12-min-conf-val"); if (lb) lb.textContent = e.target.value + "%"; state.page = 1; renderMatchesList(); });
 
@@ -1544,7 +1620,7 @@
       var csv = "Competition,Round,Date,Home,Away,HomeWinPct,DrawPct,AwayWinPct,ExpHomeGoals,ExpAwayGoals,Over25Pct,BTTSPct,TopScore\n" +
         items.map(function (fx) {
           var p = ENG.predictMatch(fx.home, fx.away, { comp: fx.comp, round: fx.round, neutral: Boolean(fx.neutral) });
-          return [fx.comp, fx.round, fx.date, '"' + DATA.clubs[fx.home].name + '"', '"' + DATA.clubs[fx.away].name + '"',
+          return [fx.comp, fx.round, fx.date, '"' + safeClub(fx.home).name + '"', '"' + safeClub(fx.away).name + '"',
             (p.pHome*100).toFixed(1), (p.pDraw*100).toFixed(1), (p.pAway*100).toFixed(1),
             p.lh.toFixed(2), p.la.toFixed(2), (p.overs.o25*100).toFixed(1), (p.btts*100).toFixed(1), p.topScore.label].join(",");
         }).join("\n");
@@ -1562,7 +1638,7 @@
       while (i2 === i1) i2 = Math.floor(Math.random() * codes.length);
       state.h2hHome = codes[i1]; state.h2hAway = codes[i2];
       renderH2HView();
-      if (window.PitchIQV8) window.PitchIQV8.toast("Random matchup: " + DATA.clubs[state.h2hHome].short + " vs " + DATA.clubs[state.h2hAway].short, "info");
+      if (window.PitchIQV8) window.PitchIQV8.toast("Random matchup: " + safeClub(state.h2hHome).short + " vs " + safeClub(state.h2hAway).short, "info");
     });
 
     // Club hub binding

@@ -100,7 +100,13 @@
   }
 
   function parseDateMs(dateStr) {
-    var ms = Date.parse(dateStr || "");
+    if (!dateStr || typeof dateStr !== "string") return Date.now();
+    var p = dateStr.split("-").map(Number);
+    if (p.length === 3 && p[0] && p[1] && p[2]) {
+      var d = new Date(p[0], p[1] - 1, p[2], 0, 0, 0, 0);
+      if (!isNaN(d.getTime())) return d.getTime();
+    }
+    var ms = Date.parse(dateStr);
     return isNaN(ms) ? Date.now() : ms;
   }
 
@@ -222,6 +228,13 @@
   }
 
   function chooseRho(comp, isKnockout) {
+    if (DATA.competitions) {
+      for (var i = 0; i < DATA.competitions.length; i++) {
+        if (DATA.competitions[i].code === comp && typeof DATA.competitions[i].rho === "number") {
+          return isKnockout ? Math.max(-0.16, DATA.competitions[i].rho - 0.03) : DATA.competitions[i].rho;
+        }
+      }
+    }
     if (comp === "UCL") return isKnockout ? -0.14 : -0.08;
     if (comp === "PL") return -0.13;
     return -0.11;

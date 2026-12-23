@@ -157,7 +157,7 @@
         '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">' +
           shield(pin, 30) +
           '<div>' +
-            '<div style="font-size:10.5px;text-transform:uppercase;color:var(--win);font-weight:800;letter-spacing:0.4px;">&#9733; Pinned Club Next Match &bull; ' + esc(ENG.formatRoundLabel(fx.comp, fx.round)) + '</div>' +
+            '<div style="font-size:10.5px;text-transform:uppercase;color:var(--win);font-weight:700;letter-spacing:0.4px;">Pinned Club Next Match &middot; ' + esc(ENG.formatRoundLabel(fx.comp, fx.round)) + '</div>' +
             '<div style="font-weight:700;font-size:13.5px;">' + esc(getClubName(fx.home)) + ' versus ' + esc(getClubName(fx.away)) + ' <span style="color:var(--text-muted);font-weight:500;font-size:12px;">(' + esc(fx.date) + ' &bull; ' + esc(fx.timeIST) + ' IST &bull; ' + pct(winP, 0) + ' win chance)</span></div>' +
           '</div>' +
         '</div>' +
@@ -353,11 +353,11 @@
       return '<div class="bk-tie">' +
         '<div class="bk-tie-hdr"><span>' + esc(roundLabel) + '</span>' + (pair[3] ? '<span class="tag tag-override">Live Draw</span>' : '') + '</div>' +
         '<button class="bk-team' + (chosen === a ? ' win' : '') + '" data-bk-slot="' + sid + '" data-bk-team="' + a + '">' +
-          '<span style="display:flex;align-items:center;gap:5px;">' + shield(a, 18) + esc(DATA.clubs[a].short) + '</span>' +
+          '<span style="display:flex;align-items:center;gap:5px;">' + shield(a, 18) + esc((DATA.clubs[a] && DATA.clubs[a].short) || a) + '</span>' +
           '<strong>' + pct(pr.toAdvance.home, 0) + '</strong>' +
         '</button>' +
         '<button class="bk-team' + (chosen === b ? ' win' : '') + '" data-bk-slot="' + sid + '" data-bk-team="' + b + '">' +
-          '<span style="display:flex;align-items:center;gap:5px;">' + shield(b, 18) + esc(DATA.clubs[b].short) + '</span>' +
+          '<span style="display:flex;align-items:center;gap:5px;">' + shield(b, 18) + esc((DATA.clubs[b] && DATA.clubs[b].short) || b) + '</span>' +
           '<strong>' + pct(pr.toAdvance.away, 0) + '</strong>' +
         '</button>' +
       '</div>';
@@ -806,7 +806,8 @@
           return;
         }
         var found = fm.pastMatches.find(function (m) {
-          return m.comp === leg.comp && m.home === leg.home && m.away === leg.away && Math.abs(Date.parse(m.date) - Date.parse(leg.date || m.date)) <= 7 * 86400000;
+          function pMs(ds) { if (!ds || typeof ds !== "string") return NaN; var p = ds.split("-").map(Number); return (p.length === 3 && p[0]) ? new Date(p[0], p[1] - 1, p[2]).getTime() : Date.parse(ds); }
+          return m.comp === leg.comp && m.home === leg.home && m.away === leg.away && Math.abs(pMs(m.date) - pMs(leg.date || m.date)) <= 7 * 86400000;
         });
         if (!found) { allResolved = false; wonAll = false; return; }
         var actual = found.hs > found.as ? "home" : (found.as > found.hs ? "away" : "draw");

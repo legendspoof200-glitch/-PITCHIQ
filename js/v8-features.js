@@ -20,7 +20,7 @@
   }
 
   var uiPrefs = Object.assign({
-    accent: "blue",       // blue | emerald | violet | amber
+    accent: "emerald",    // emerald | amber | blue | violet
     density: "cozy",      // cozy | compact
     theme: "obsidian"
   }, loadJSON(UI_KEY, {}));
@@ -30,7 +30,8 @@
   var prState = { comp: "ALL", chip: "ALL", search: "", sort: "power" };
   var lineupMode = "formation"; // "formation" | "network"
   var clubSubTab = "profile";   // "profile" | "rankings"
-  var seenAlertsCount = Number(localStorage.getItem(ALERTS_KEY) || 0);
+  var seenAlertsCount = 0;
+  try { seenAlertsCount = Number(localStorage.getItem(ALERTS_KEY) || 0) || 0; } catch (e) { seenAlertsCount = 0; }
 
   function esc(str) {
     return String(str == null ? "" : str)
@@ -76,10 +77,10 @@
 
   /* ===================== UI PERSONALIZER (ACCENT, DENSITY, THEMES) ===================== */
   function applyUIPrefs() {
-    document.documentElement.setAttribute("data-accent", uiPrefs.accent || "blue");
+    document.documentElement.setAttribute("data-accent", uiPrefs.accent || "emerald");
     document.documentElement.setAttribute("data-density", uiPrefs.density || "cozy");
     var accSel = document.getElementById("pref-accent-sel");
-    if (accSel) accSel.value = uiPrefs.accent || "blue";
+    if (accSel) accSel.value = uiPrefs.accent || "emerald";
     var denSel = document.getElementById("pref-density-sel");
     if (denSel) denSel.value = uiPrefs.density || "cozy";
   }
@@ -244,10 +245,17 @@
     var key = code + "_" + (refDateStr || DATA.asOf);
     if (_fatigueCache[key]) return _fatigueCache[key];
 
-    var refMs = Date.parse(refDateStr || DATA.asOf || "2026-12-22");
+    function parseLocalMs(ds) {
+      if (!ds || typeof ds !== "string") return NaN;
+      var p = ds.split("-").map(Number);
+      if (p.length === 3 && p[0] && p[1] && p[2]) return new Date(p[0], p[1] - 1, p[2], 0, 0, 0, 0).getTime();
+      return Date.parse(ds);
+    }
+    var refMs = parseLocalMs(refDateStr || DATA.asOf || "2026-12-22");
+    if (isNaN(refMs)) refMs = Date.now();
     var clubFxs = DATA.fixtures.filter(function (f) { return f.home === code || f.away === code; });
     var upcoming = clubFxs.map(function (f) {
-      return { fx: f, ms: Date.parse(f.date) };
+      return { fx: f, ms: parseLocalMs(f.date) };
     }).filter(function (x) { return !isNaN(x.ms) && x.ms >= refMs - 86400000; });
     upcoming.sort(function (u, v) { return u.ms - v.ms; });
 
@@ -450,7 +458,7 @@
         linesSVG +
       '</svg>' +
       '<div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-top:8px;font-size:12px;">' +
-        series.map(function (s) { return '<span style="color:' + s.color + ';font-weight:700;">&#9679; ' + esc(DATA.clubs[s.code].short) + ' (' + s.projPts.toFixed(1) + ')</span>'; }).join("") +
+        series.map(function (s) { var sc = DATA.clubs[s.code] || { short: s.code }; return '<span style="color:' + s.color + ';font-weight:700;">&#9679; ' + esc(sc.short) + ' (' + s.projPts.toFixed(1) + ')</span>'; }).join("") +
       '</div>';
 
     // Upcoming direct "Six-Pointer" clashes between these 5 clubs
@@ -688,7 +696,7 @@
       '<div class="card">' +
         '<div class="filter-bar" style="margin-bottom:12px;">' +
           '<div class="pill-row">' +
-            [["ALL", "All 66 Clubs"], ["PL", "Premier League"], ["LL", "La Liga"], ["UCL", "Champions League"]].map(function (c) {
+            [["ALL", "All " + Object.keys(DATA.clubs).length + " Clubs"], ["PL", "Premier League"], ["LL", "La Liga"], ["UCL", "Champions League"]].map(function (c) {
               return '<button class="pill' + (prState.comp === c[0] ? ' active' : '') + '" data-pr-comp="' + c[0] + '">' + c[1] + '</button>';
             }).join("") +
             [["ALL", "Any Style"], ["ATT", "Elite Attack (1.8+ xG)"], ["DEF", "Brick Wall (≤1.25 xGA)"], ["HOT", "On Fire (11+ pts)"]].map(function (c) {
@@ -760,7 +768,7 @@
     if (alBtn) alBtn.addEventListener("click", function (e) {
       e.stopPropagation();
       seenAlertsCount = buildSmartAlerts().length;
-      localStorage.setItem(ALERTS_KEY, String(seenAlertsCount));
+      try { localStorage.setItem(ALERTS_KEY, String(seenAlertsCount)); } catch (err) {}
       renderAlertsPopover();
       togglePopover("alerts-popover");
     });
@@ -776,12 +784,12 @@
     if (scBtn) scBtn.addEventListener("click", function () { closePopovers(); openShortcutsModal(); });
     var resetUIBtn = document.getElementById("reset-ui-btn");
     if (resetUIBtn) resetUIBtn.addEventListener("click", function () {
-      uiPrefs = { accent: "blue", density: "cozy", theme: "obsidian" };
+      uiPrefs = { accent: "emerald", density: "cozy", theme: "obsidian" };
       saveJSON(UI_KEY, uiPrefs);
       applyUIPrefs();
       var th = document.getElementById("theme-select");
       if (th) { th.value = "obsidian"; th.dispatchEvent(new Event("change")); }
-      toast("UI reset to default Obsidian theme", "info");
+      toast("UI reset to Floodlight Dark theme", "info");
     });
 
     // Club subtabs handled cleanly by PitchIQV9
@@ -794,9 +802,13 @@
       }
     });
     var cClose = document.getElementById("close-compare-btn");
-    if (cClose) cClose.addEventListener("click", function () { document.getElementById("compare-modal").classList.remove("open"); });
+    if (cClose) cClose.addEventListener("click", function () { var cm = document.getElementById("compare-modal"); if (cm) cm.classList.remove("open"); });
     var sClose = document.getElementById("close-shortcuts-btn");
-    if (sClose) sClose.addEventListener("click", function () { document.getElementById("shortcuts-modal").classList.remove("open"); });
+    if (sClose) sClose.addEventListener("click", function () { var sm = document.getElementById("shortcuts-modal"); if (sm) sm.classList.remove("open"); });
+    ["compare-modal", "shortcuts-modal"].forEach(function (mid) {
+      var mEl = document.getElementById(mid);
+      if (mEl) mEl.addEventListener("click", function (e) { if (e.target === mEl) mEl.classList.remove("open"); });
+    });
 
     // Mobile bottom nav mirrors main nav
     document.querySelectorAll("[data-mob-view]").forEach(function (btn) {
@@ -807,15 +819,15 @@
 
     // Keyboard shortcuts: 1-7 switch tabs, ? opens shortcuts sheet, J/K cycle fixture
     document.addEventListener("keydown", function (e) {
-      var tag = (e.target && e.target.tagName) || "";
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "Escape") {
         closePopovers();
         var cm = document.getElementById("compare-modal"); if (cm) cm.classList.remove("open");
         var sm = document.getElementById("shortcuts-modal"); if (sm) sm.classList.remove("open");
         return;
       }
+      var tag = (e.target && e.target.tagName) || "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "?") { openShortcutsModal(); return; }
       var viewKeys = { "1": "matches", "2": "past", "3": "players", "4": "table", "5": "clubs", "6": "value", "7": "h2h" };
       if (viewKeys[e.key] && window.PitchIQShared) {

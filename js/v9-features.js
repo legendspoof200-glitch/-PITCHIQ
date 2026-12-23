@@ -89,7 +89,7 @@
     if (aiHit && aiHit.text) {
       aiBlock =
         '<div class="v9-brief-ai">' +
-          '<div class="v9-brief-tag">AI Scout Feed &bull; ' + esc(aiHit.model || "Groq") + '</div>' +
+          '<div class="v9-brief-tag">Match Notes &middot; ' + esc(aiHit.model || "Desk") + '</div>' +
           '<p style="margin:4px 0 0;font-size:12.5px;line-height:1.5;">' + esc(aiHit.text) + '</p>' +
         '</div>';
     }
@@ -119,7 +119,7 @@
     return aiBlock +
       '<div class="v9-brief-box">' +
         '<div class="v9-brief-head">' +
-          '<span class="v9-brief-tag">Instant Tactical Read</span>' +
+          '<span class="v9-brief-tag">Match Read</span>' +
           '<span class="tag tag-override">' + esc(leanTag) + '</span>' +
         '</div>' +
         '<p class="v9-brief-copy">Model v3 gives <strong>' + esc(fav) + '</strong> a ' + marginTxt + ' (' + pct(pred.confidence, 1) + ') in ' + tempoNote + ', anchored on top scoreline <strong>' + esc(pred.topScore.label) + '</strong>.</p>' +
@@ -131,8 +131,9 @@
           '<div class="mini-kpi"><span>BTTS</span><strong>' + pct(pred.btts, 0) + '</strong></div>' +
         '</div>' +
       '</div>' +
+      ((window.PitchIQV15 && window.PitchIQV15.buildMetricsBarsHTML) ? window.PitchIQV15.buildMetricsBarsHTML(fx, pred) : '') +
       '<div class="v9-quickpick-box">' +
-        '<div style="font-size:11.5px;font-weight:700;">Your Score Prediction <span style="color:var(--text-dim);font-weight:500;">(vs. AI ' + esc(pred.topScore.label) + ')</span></div>' +
+        '<div style="font-size:11.5px;font-weight:700;">Your Score Call <span style="color:var(--text-dim);font-weight:500;">(vs. Model ' + esc(pred.topScore.label) + ')</span></div>' +
         '<div style="display:flex;align-items:center;gap:6px;">' +
           '<input id="v9-pick-h" class="score-inp" type="number" min="0" max="15" value="' + (userPick ? userPick.h : pred.topScore.home) + '">' +
           '<span>–</span>' +
@@ -178,8 +179,9 @@
     Object.keys(userPicks).forEach(function (fid) {
       var pk = userPicks[fid];
       var found = past.find(function (m) {
+        function pMs(ds) { if (!ds || typeof ds !== "string") return NaN; var p = ds.split("-").map(Number); return (p.length === 3 && p[0]) ? new Date(p[0], p[1] - 1, p[2]).getTime() : Date.parse(ds); }
         return m.comp === pk.comp && m.home === pk.home && m.away === pk.away &&
-          Math.abs(Date.parse(m.date) - Date.parse(pk.date || m.date)) <= 7 * 86400000;
+          Math.abs(pMs(m.date) - pMs(pk.date || m.date)) <= 7 * 86400000;
       });
       if (found) {
         var mg = gradeOutcome(pk.h, pk.a, found.hs, found.as);
@@ -203,19 +205,24 @@
     wrap.innerHTML =
       '<div class="card v9-drawer-card">' +
         '<div class="card-title" style="margin-bottom:10px;">' +
-          '<span>You vs. PitchIQ AI — Score Predictor Challenge</span>' +
+          '<span>Matchday Score Challenge</span>' +
           '<div style="display:flex;gap:8px;align-items:center;">' +
             '<span class="tag tag-override">' + esc(lead) + '</span>' +
             (sb.total ? '<button id="v9-clear-picks" class="mini-btn">Clear All</button>' : '') +
           '</div>' +
         '</div>' +
-        '<div class="v9-mini-row" style="margin-bottom:12px;">' +
+        '<div class="v9-mini-row" style="margin-bottom:10px;">' +
           '<div class="mini-kpi"><span>Your Points</span><strong style="color:var(--win);">' + sb.myPts + '</strong></div>' +
-          '<div class="mini-kpi"><span>PitchIQ AI</span><strong style="color:var(--accent);">' + sb.aiPts + '</strong></div>' +
+          '<div class="mini-kpi"><span>Model Points</span><strong style="color:var(--accent);">' + sb.aiPts + '</strong></div>' +
           '<div class="mini-kpi"><span>Exact Scores</span><strong>' + sb.exacts + '</strong></div>' +
           '<div class="mini-kpi"><span>Locked / Graded</span><strong>' + sb.total + ' / ' + sb.settled + '</strong></div>' +
         '</div>' +
-        (sb.rows.length ? '<div class="table-wrap" style="max-height:240px;overflow-y:auto;"><table class="data-table"><thead><tr><th>Match</th><th class="num">You</th><th class="num">AI</th><th class="num">Actual</th><th>Status</th></tr></thead><tbody>' +
+        ((window.PitchIQV15 && window.PitchIQV15.buildPicksSummaryHTML)
+          ? window.PitchIQV15.buildPicksSummaryHTML(sb.rows.map(function (r) {
+              return { comp: r.pk.comp, home: r.pk.home, away: r.pk.away, uh: r.pk.h, ua: r.pk.a, status: r.status === "settled" ? (r.myPts > 0 ? "win" : "loss") : "pending" };
+            }))
+          : '') +
+        (sb.rows.length ? '<div class="table-wrap" style="max-height:240px;overflow-y:auto;"><table class="data-table"><thead><tr><th>Match</th><th class="num">You</th><th class="num">Model</th><th class="num">Actual</th><th>Status</th></tr></thead><tbody>' +
           sb.rows.map(function (r) {
             return '<tr style="cursor:pointer;" data-jump-pick="' + esc(r.fid) + '">' +
               '<td><strong>' + esc(r.pk.home) + ' vs ' + esc(r.pk.away) + '</strong> <span style="font-size:10.5px;color:var(--text-dim);">' + esc(r.pk.date) + '</span></td>' +
@@ -547,7 +554,7 @@
         totXG: pr.lh + pr.la,
         maxCS: Math.max(pr.cleanSheets.home, pr.cleanSheets.away),
         csClub: pr.cleanSheets.home >= pr.cleanSheets.away ? fx.home : fx.away,
-        mismatch: Math.abs(DATA.clubs[fx.home].elo - DATA.clubs[fx.away].elo)
+        mismatch: Math.abs(((DATA.clubs[fx.home] && DATA.clubs[fx.home].elo) || 1650) - ((DATA.clubs[fx.away] && DATA.clubs[fx.away].elo) || 1650))
       };
     });
     rows.sort(function (u, v) { return v.totXG - u.totXG; });
@@ -566,9 +573,9 @@
           '<span>Matchweek Thriller Index &amp; Clean-Sheet Board</span>' +
           '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
             '<select id="thr-comp" class="ctrl-select">' +
-              '<option value="PL"' + (thrillerComp === "PL" ? ' selected' : '') + '>Premier League</option>' +
-              '<option value="LL"' + (thrillerComp === "LL" ? ' selected' : '') + '>La Liga</option>' +
-              '<option value="UCL"' + (thrillerComp === "UCL" ? ' selected' : '') + '>Champions League</option>' +
+              [{ code: "PL", name: "Premier League" }, { code: "LL", name: "La Liga" }, { code: "UCL", name: "Champions League" }]
+                .filter(function (c) { return DATA.fixtures.some(function (f) { return f.comp === c.code; }); })
+                .map(function (c) { return '<option value="' + esc(c.code) + '"' + (thrillerComp === c.code ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join("") +
             '</select>' +
             '<select id="thr-rnd" class="ctrl-select">' +
               data.rKeys.map(function (rk) { return '<option value="' + rk + '"' + (rk === data.rnd ? ' selected' : '') + '>' + esc(ENG.formatRoundLabel(thrillerComp, rk)) + '</option>'; }).join("") +
@@ -652,7 +659,7 @@
       rankings: document.getElementById("club-power-rankings")
     };
     var hdrCard = document.getElementById("club-header-card");
-    if (hdrCard) hdrCard.style.display = (tab === "rankings") ? "none" : "block";
+    if (hdrCard) hdrCard.style.display = tab === "rankings" ? "none" : "block";
     Object.keys(panes).forEach(function (k) {
       if (!panes[k]) return;
       panes[k].style.display = (k === tab) ? "block" : "none";
@@ -668,6 +675,7 @@
     var plList = document.getElementById("pl-list");
     var awWrap = document.getElementById("player-awards-wrap");
     var effWrap = document.getElementById("player-eff-wrap");
+    var cmpWrap = document.getElementById("v15-pl-compare-wrap");
     if (plList) plList.style.display = mode === "list" ? "block" : "none";
     if (awWrap) {
       awWrap.style.display = mode === "awards" ? "block" : "none";
@@ -676,6 +684,10 @@
     if (effWrap) {
       effWrap.style.display = mode === "efficiency" ? "block" : "none";
       if (mode === "efficiency") renderPlayerEfficiencyMatrix(effWrap);
+    }
+    if (cmpWrap) {
+      cmpWrap.style.display = mode === "compare" ? "block" : "none";
+      if (mode === "compare" && window.PitchIQV15 && window.PitchIQV15.renderPlayerCompare) window.PitchIQV15.renderPlayerCompare(cmpWrap);
     }
   }
 

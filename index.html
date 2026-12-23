@@ -2,18 +2,18 @@
 <html lang="en" data-theme="obsidian">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>PitchIQ — Football Match Predictor &amp; 2026–27 Season Analytics</title>
-  <meta name="description" content="Broadcast-grade football match predictor featuring all 466 remaining 2026-27 Premier League, La Liga, and UEFA Champions League fixtures with Dixon-Coles Poisson probabilities, Elo ratings, and Monte Carlo table simulations.">
-  <meta property="og:title" content="PitchIQ — Football Match Predictor">
-  <meta property="og:description" content="Dixon-Coles Poisson + Elo match predictor, 6x6 scoreline heatmaps, value edge calculator, and Monte Carlo final table simulator for Premier League, La Liga, and UEFA Champions League.">
+  <meta name="description" content="Broadcast-grade football match predictor featuring Premier League, La Liga, and UEFA Champions League: 66 clubs, 464 upcoming 2026-27 fixtures, 87 past matches, 61 players, Dixon-Coles Poisson + Elo probabilities, and Monte Carlo simulations.">
+  <meta property="og:title" content="PitchIQ — Football Match Predictor v15">
+  <meta property="og:description" content="Dixon-Coles Poisson + Elo match predictor for Premier League, La Liga, and UEFA Champions League with live momentum, quick-filters, player compare, and Monte Carlo tables.">
   <meta property="og:type" content="website">
-  <meta name="theme-color" content="#0b0e14">
+  <meta name="theme-color" content="#0e1116">
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="manifest" href="./manifest.json">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./css/styles.css">
 </head>
 <body>
@@ -22,7 +22,7 @@
       <div class="brand-mark">PQ</div>
       <div class="brand-text">
         <strong>PitchIQ</strong>
-        <span>Match Intelligence v12</span>
+        <span>Matchday Desk</span>
       </div>
     </div>
 
@@ -62,9 +62,9 @@
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
         <span class="hide-sm">Search</span><span class="kbd hide-sm">⌘K</span>
       </button>
-      <button id="open-api-btn" class="icon-btn icon-btn-live" title="Continuous Live Sync &amp; Data Feeder">
-        <span class="status-dot pulse-dot" style="margin-right:0;"></span>
-        <span class="hide-sm">Live</span>
+      <button id="open-api-btn" class="icon-btn icon-btn-live" title="Live Feed &amp; Data Sync">
+        <span class="status-dot" style="margin-right:0;"></span>
+        <span class="hide-sm">Live Sync</span>
       </button>
       <div class="pop-anchor">
         <button id="open-alerts-btn" class="icon-btn" title="Smart Alerts &amp; Matchday Digest" aria-label="Alerts">
@@ -92,21 +92,21 @@
             <div>
               <label class="pop-label" for="theme-select">Theme</label>
               <select id="theme-select" class="select" aria-label="Theme">
-                <option value="obsidian">Obsidian Dark</option>
+                <option value="obsidian">Floodlight (Dark)</option>
+                <option value="daylight">Press Box (Light)</option>
                 <option value="midnight">Midnight OLED</option>
                 <option value="slate">Slate Studio</option>
                 <option value="emerald">Pitch Emerald</option>
-                <option value="daylight">Daylight Clean</option>
               </select>
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
               <div>
                 <label class="pop-label" for="pref-accent-sel">Accent Color</label>
                 <select id="pref-accent-sel" class="select">
-                  <option value="blue">Electric Blue</option>
-                  <option value="emerald">Pitch Emerald</option>
+                  <option value="emerald" selected>Pitch Emerald</option>
+                  <option value="amber">Matchday Amber</option>
+                  <option value="blue">Broadcast Blue</option>
                   <option value="violet">Royal Violet</option>
-                  <option value="amber">Solar Amber</option>
                 </select>
               </div>
               <div>
@@ -148,13 +148,17 @@
   </header>
 
   <div class="status-strip">
-    <div><span class="status-dot"></span><span id="live-status-summary"><strong>Grounded 22 December 2026</strong> &bull; 66 Clubs &bull; 464 Upcoming &bull; 87 Past Matches &bull; 61 Profiled Players</span></div>
-    <div>Engine v3 Cached &bull; Original 3 Comps &bull; v12</div>
+    <div><span id="live-status-summary"><strong>Snapshot 22 Dec 2026</strong> &middot; 66 Clubs &middot; 464 Fixtures &middot; 87 Past Results &middot; 61 Players</span></div>
+    <div>Premier League &middot; La Liga &middot; Champions League</div>
   </div>
 
   <main class="container">
     <!-- VIEW 1: MATCHES & PREDICTIONS -->
     <section id="view-matches" class="view-section active">
+      <div id="v15-ticker" class="v15-ticker">
+        <div class="v15-ticker-label" id="v15-week-range">This Week</div>
+        <div id="v15-ticker-strip" class="v15-ticker-track"></div>
+      </div>
       <div class="v9-ribbon">
         <div class="v9-ribbon-stats">
           <span><strong id="kpi-rem-fixtures">464</strong> upcoming</span>
@@ -164,8 +168,8 @@
           <span id="match-count-label" style="color:var(--text-muted);">464 fixtures matching</span>
         </div>
         <div class="v9-ribbon-actions">
-          <button class="v9-chip-toggle" data-m-drawer="insights">Insights</button>
-          <button class="v9-chip-toggle" data-m-drawer="marquee">Marquee</button>
+          <button class="v9-chip-toggle" data-m-drawer="insights">Key Edges</button>
+          <button class="v9-chip-toggle" data-m-drawer="marquee">Matchday</button>
           <button class="v9-chip-toggle" data-m-drawer="thrillers">Thrillers</button>
           <button class="v9-chip-toggle" data-m-drawer="picks">My Picks</button>
         </div>
@@ -194,6 +198,13 @@
                 <button id="v12-export-preds-btn" class="mini-btn" type="button" title="Export filtered predictions to CSV">CSV</button>
               </div>
             </div>
+            <div class="pill-row v15-qf-row" aria-label="High-conviction quick filters">
+              <button class="pill v15-qf active" data-qf-pill="ALL" type="button">All Picks</button>
+              <button class="pill v15-qf" data-qf-pill="LOCK" type="button">Locks (65%+)</button>
+              <button class="pill v15-qf" data-qf-pill="GOALS" type="button">Goals (O2.5 60%+)</button>
+              <button class="pill v15-qf" data-qf-pill="BTTS" type="button">BTTS Likely</button>
+              <button class="pill v15-qf" data-qf-pill="UPSET" type="button">Upset Watch</button>
+            </div>
             <div id="adv-filter-panel" class="v9-adv-panel" style="display:none;">
               <div class="pill-row">
                 <button class="pill sig active" data-sig-pill="ALL">All Signals</button>
@@ -201,7 +212,7 @@
                 <button class="pill sig" data-sig-pill="BTTS">BTTS (&ge;56%)</button>
                 <button class="pill sig" data-sig-pill="OVER25">Over 2.5 (&ge;60%)</button>
                 <button class="pill sig" data-sig-pill="UPSET">Upset Alert</button>
-                <button class="pill sig" data-sig-pill="FAV">&#9733; Favorites</button>
+                <button class="pill sig" data-sig-pill="FAV"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px;margin-right:3px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>Favorites</button>
               </div>
               <div class="filter-controls" style="grid-template-columns:repeat(3,minmax(0,1fr)) auto;">
                 <select id="filter-club" class="select"><option value="ALL">All Clubs</option></select>
@@ -238,11 +249,11 @@
         <div>
           <div class="card filter-bar">
             <div class="pill-row">
-              <button class="pill active" data-pm-comp="ALL">All Competitions</button>
-              <button class="pill" data-pm-comp="PL">Premier League</button>
+              <button class="pill active" data-pm-comp="ALL">All</button>
+              <button class="pill" data-pm-comp="PL">PL</button>
               <button class="pill" data-pm-comp="LL">La Liga</button>
-              <button class="pill" data-pm-comp="UCL">Champions League</button>
-              <button class="pill sig" id="pm-fav-btn">&#9733; Favorites Only</button>
+              <button class="pill" data-pm-comp="UCL">UCL</button>
+              <button class="pill sig" id="pm-fav-btn"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px;margin-right:3px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>Favorites</button>
             </div>
             <div class="filter-controls" style="grid-template-columns:1.6fr 1fr 1fr;">
               <input id="pm-search" class="input" type="search" placeholder="Search club, player of the match, or venue...">
@@ -275,6 +286,7 @@
         </div>
         <div class="v9-ribbon-actions">
           <button class="v9-chip-toggle active" data-pl-mode="list">Player List</button>
+          <button class="v9-chip-toggle" data-pl-mode="compare">Compare</button>
           <button class="v9-chip-toggle" data-pl-mode="awards">Awards &amp; Best XI</button>
           <button class="v9-chip-toggle" data-pl-mode="efficiency">Efficiency Matrix</button>
         </div>
@@ -284,10 +296,10 @@
         <div>
           <div class="card filter-bar">
             <div class="pill-row">
-              <button class="pill active" data-pl-comp="ALL">All Competitions</button>
-              <button class="pill" data-pl-comp="PL">Premier League</button>
+              <button class="pill active" data-pl-comp="ALL">All</button>
+              <button class="pill" data-pl-comp="PL">PL</button>
               <button class="pill" data-pl-comp="LL">La Liga</button>
-              <button class="pill" data-pl-comp="UCL">Champions League</button>
+              <button class="pill" data-pl-comp="UCL">UCL</button>
             </div>
             <div class="pill-row">
               <button class="pill sig active" data-pl-pos="ALL">All Positions</button>
@@ -295,7 +307,7 @@
               <button class="pill sig" data-pl-pos="MID">Midfielders</button>
               <button class="pill sig" data-pl-pos="DEF">Defenders</button>
               <button class="pill sig" data-pl-pos="GK">Goalkeepers</button>
-              <button class="pill sig" id="pl-fav-btn">&#9733; Favorites Only</button>
+              <button class="pill sig" id="pl-fav-btn"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px;margin-right:3px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>Favorites</button>
             </div>
             <div class="filter-controls" style="grid-template-columns:1.5fr 1fr 1.1fr;">
               <input id="pl-search" class="input" type="search" placeholder="Search player, club, role, or nationality...">
@@ -314,6 +326,7 @@
             </div>
           </div>
 
+          <div id="v15-pl-compare-wrap" style="display:none;"></div>
           <div id="player-awards-wrap" style="display:none;"></div>
           <div id="player-eff-wrap" style="display:none;"></div>
           <div id="pl-list"></div>
@@ -327,21 +340,21 @@
     <section id="view-table" class="view-section">
       <div class="card" style="margin-bottom:16px;">
         <div class="card-title" style="flex-wrap:wrap;">
-          <span>Projected Final Table Simulator (2026–27)</span>
+          <span>Table Sim (2026–27)</span>
           <span id="sim-ov-label" style="font-size:12px;color:var(--win);font-weight:600;">0 custom override(s) active</span>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
           <div class="pill-row">
             <button class="pill active" data-sim-comp="PL">Premier League</button>
             <button class="pill" data-sim-comp="LL">La Liga</button>
-            <button class="pill" data-sim-comp="UCL">UEFA Champions League</button>
+            <button class="pill" data-sim-comp="UCL">Champions League</button>
           </div>
           <div class="pill-row">
             <button class="pill active" data-sim-mode="analytical">Analytical (Expected Points)</button>
             <button class="pill" data-sim-mode="monte">Monte Carlo Odds</button>
             <button class="pill" data-sim-mode="current">Current (22 Dec 2026)</button>
             <button class="pill" data-sim-mode="justice">Justice Table (xPTS)</button>
-            <button class="pill" data-sim-mode="bracket">Knockout Bracket</button>
+            <button class="pill" data-sim-mode="bracket">UCL Bracket</button>
             <button class="pill" data-sim-mode="race">Race &amp; Magic No.</button>
           </div>
         </div>
@@ -592,13 +605,34 @@
 
   <!-- Mobile Bottom Navigation Bar -->
   <nav class="mob-nav" aria-label="Mobile Navigation">
-    <button data-mob-view="matches" class="active">Matches</button>
-    <button data-mob-view="past">Past</button>
-    <button data-mob-view="players">Players</button>
-    <button data-mob-view="table">Tables</button>
-    <button data-mob-view="clubs">Clubs</button>
-    <button data-mob-view="value">Value</button>
-    <button data-mob-view="h2h">H2H</button>
+    <button data-mob-view="matches" class="active">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      <span>Matchday</span>
+    </button>
+    <button data-mob-view="past">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+      <span>Past</span>
+    </button>
+    <button data-mob-view="players">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/></svg>
+      <span>Players</span>
+    </button>
+    <button data-mob-view="table">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg>
+      <span>Tables</span>
+    </button>
+    <button data-mob-view="clubs">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      <span>Clubs</span>
+    </button>
+    <button data-mob-view="value">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>
+      <span>Value</span>
+    </button>
+    <button data-mob-view="h2h">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/></svg>
+      <span>H2H</span>
+    </button>
   </nav>
 
   <!-- Slide-out Accumulator Drawer -->
@@ -789,6 +823,7 @@
   <script src="./js/v7-features.js"></script>
   <script src="./js/v8-features.js"></script>
   <script src="./js/v9-features.js"></script>
+  <script src="./js/v15-features.js"></script>
   <script src="./js/app.js"></script>
   <button id="pq-top-btn" class="pq-top-btn" title="Back to top" aria-label="Back to top">&uarr;</button>
   <script>

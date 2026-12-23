@@ -1,0 +1,8 @@
+{
+  "name": "PitchIQ — Football Match Predictor",
+  "description": "Broadcast-grade football match predictor featuring 2026-27 Premier League, La Liga, and UEFA Champions League fixtures with Dixon-Coles Poisson probabilities, Elo ratings, and Monte Carlo table simulations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

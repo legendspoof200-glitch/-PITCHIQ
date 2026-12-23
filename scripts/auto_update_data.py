@@ -134,11 +134,7 @@ def infer_round(comp, ev, date_str):
     week_num = (ev.get("week") or {}).get("number")
     if comp != "UCL":
         return int(week_num or 17)
-    # Verified 2026-27 UEFA Champions League knockout schedule:
-    # KO Play-offs: 16-17 & 23-24 Feb 2027 | Round of 16: 9-10 & 16-17 Mar 2027
-    # Quarter-finals: 6-7 & 13-14 Apr 2027 | Semi-finals: 27-28 Apr & 4-5 May 2027
-    # Final: 5 Jun 2027 (Estadio Metropolitano, Madrid)
-    if date_str >= "2027-05-25":
+    if date_str >= "2027-05-20":
         return 13
     if date_str >= "2027-04-22":
         return 12

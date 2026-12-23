@@ -24,20 +24,22 @@
     "ipswich": "IPS", "ipswich town": "IPS", "man utd": "MUN", "man united": "MUN",
     "manchester united": "MUN", "barcelona": "BAR", "fc barcelona": "BAR", "real madrid": "RMA",
     "atletico madrid": "ATM", "atletico de madrid": "ATM", "real betis": "BET", "betis": "BET",
-    "sevilla": "SEV", "sevilla fc": "SEV", "villarreal": "VIL", "villarreal cf": "VIL",
-    "real sociedad": "RSO", "athletic club": "ATH", "athletic bilbao": "ATH", "alaves": "ALA",
-    "deportivo alaves": "ALA", "espanyol": "ESP", "rcd espanyol": "ESP", "rayo vallecano": "RAY",
-    "racing santander": "RAC", "real racing club": "RAC", "deportivo": "DEP",
-    "deportivo la coruna": "DEP", "deportivo a coruna": "DEP", "osasuna": "OSA", "ca osasuna": "OSA",
+    "real betis balompie": "BET", "sevilla": "SEV", "sevilla fc": "SEV", "villarreal": "VIL",
+    "villarreal cf": "VIL", "real sociedad": "RSO", "athletic club": "ATH", "athletic bilbao": "ATH",
+    "alaves": "ALA", "deportivo alaves": "ALA", "espanyol": "ESP", "rcd espanyol": "ESP",
+    "rayo vallecano": "RAY", "racing santander": "RAC", "real racing club": "RAC",
+    "deportivo": "DEP", "deportivo la coruna": "DEP", "deportivo a coruna": "DEP",
+    "rc deportivo a coruna": "DEP", "osasuna": "OSA", "ca osasuna": "OSA",
     "valencia": "VAL", "valencia cf": "VAL", "getafe": "GET", "getafe cf": "GET",
     "celta vigo": "CEL", "celta": "CEL", "rc celta de vigo": "CEL", "levante": "LEV",
     "levante ud": "LEV", "elche": "ELC", "elche cf": "ELC", "malaga": "MAL", "malaga cf": "MAL",
-    "psg": "PSG", "paris saint-germain": "PSG", "paris sg": "PSG", "como": "COM",
-    "como 1907": "COM", "borussia dortmund": "BVB", "dortmund": "BVB",
+    "psg": "PSG", "paris saint-germain": "PSG", "paris saint germain": "PSG", "paris sg": "PSG",
+    "como": "COM", "como 1907": "COM", "borussia dortmund": "BVB", "dortmund": "BVB",
     "sporting cp": "SCP", "sporting lisbon": "SCP", "galatasaray": "GAL",
     "inter": "INT", "inter milan": "INT", "internazionale": "INT", "porto": "POR",
-    "fc porto": "POR", "club brugge": "BRU", "fenerbahce": "FEN", "bayern munich": "BAY",
-    "fc bayern munich": "BAY", "bayern": "BAY", "bayern munchen": "BAY", "fc bayern munchen": "BAY", "real betis balompie": "BET", "deportivo a coruna": "DEP", "rc deportivo a coruna": "DEP", "club brugge kv": "BRU", "paris saint germain": "PSG", "shakhtar": "SHK", "shakhtar donetsk": "SHK",
+    "fc porto": "POR", "club brugge": "BRU", "club brugge kv": "BRU", "fenerbahce": "FEN",
+    "bayern munich": "BAY", "fc bayern munich": "BAY", "bayern": "BAY", "bayern munchen": "BAY",
+    "fc bayern munchen": "BAY", "shakhtar": "SHK", "shakhtar donetsk": "SHK",
     "lask": "LAS", "stuttgart": "STU", "vfb stuttgart": "STU", "viking": "VIK", "viking fk": "VIK",
     "napoli": "NAP", "ssc napoli": "NAP", "rb leipzig": "RBL", "leipzig": "RBL",
     "lille": "LIL", "losc lille": "LIL", "bodo/glimt": "BOD", "fk bodo/glimt": "BOD",
@@ -219,7 +221,7 @@
 
     var winCode = hs > as_ ? home : (as_ > hs ? away : home);
     var motmObj = m.motm || {
-      name: (m.motmName || (DATA.clubs[winCode].short + " Standout")),
+      name: (m.motmName || (((DATA.clubs && DATA.clubs[winCode]) ? DATA.clubs[winCode].short : winCode) + " Standout")),
       playerId: null, club: winCode,
       rating: Number(m.motmRating || Math.min(9.3, 7.8 + Math.abs(hs - as_) * 0.3)),
       summary: "Live-fed match result (" + hc.short + " " + hs + "-" + as_ + " " + ac.short + ")"
@@ -276,8 +278,9 @@
     if (!p.name || !DATA.clubs[club]) return null;
     var pos = p.pos || "MID";
     var id = p.id || ("pl_" + foldText(p.name).replace(/[^a-z0-9]+/g, "_"));
-    var comp = p.comp || DATA.clubs[club].league || "PL";
-    var comps = Array.isArray(p.comps) && p.comps.length ? p.comps : (DATA.clubs[club].inUCL && comp !== "UCL" ? [comp, "UCL"] : [comp]);
+    var clubMeta = (DATA.clubs && DATA.clubs[club]) || { league: "PL", inUCL: false };
+    var comp = p.comp || clubMeta.league || "PL";
+    var comps = Array.isArray(p.comps) && p.comps.length ? p.comps : (clubMeta.inUCL && comp !== "UCL" ? [comp, "UCL"] : [comp]);
     return {
       id: id, name: p.name.trim(), club: club, comp: comp, comps: comps,
       pos: pos, role: p.role || pos, num: Number(p.num || 10), age: Number(p.age || 25),
@@ -317,11 +320,18 @@
     DATA.fixtures.push({
       id: fx.id || (comp.toLowerCase() + "-auto-" + home.toLowerCase() + "-" + away.toLowerCase() + "-" + dt.replace(/-/g, "")),
       comp: comp, round: Number(fx.round || 9), date: dt, timeIST: fx.timeIST || "01:30",
-      home: home, away: away, venue: fx.venue || DATA.clubs[home].stadium,
+      home: home, away: away, venue: fx.venue || ((DATA.clubs && DATA.clubs[home]) ? DATA.clubs[home].stadium : "TBD"),
       provisional: 0, neutral: Number(fx.neutral || 0), knockout: Number(fx.knockout || 0), leg: Number(fx.leg || 0)
     });
     DATA.fixtures.sort(function (u, v) { return (u.date + u.timeIST).localeCompare(v.date + v.timeIST); });
     return true;
+  }
+
+  function parseLocalMs(ds) {
+    if (!ds || typeof ds !== "string") return NaN;
+    var p = ds.split("-").map(Number);
+    if (p.length === 3 && p[0] && p[1] && p[2]) return new Date(p[0], p[1] - 1, p[2], 0, 0, 0, 0).getTime();
+    return Date.parse(ds);
   }
 
   function ingestMatch(rawMatch, applyTableDelta) {
@@ -330,7 +340,7 @@
 
     for (var i = 0; i < FM.pastMatches.length; i++) {
       var ex = FM.pastMatches[i];
-      if (ex.id === norm.id || (ex.comp === norm.comp && ex.home === norm.home && ex.away === norm.away && Math.abs(Date.parse(ex.date) - Date.parse(norm.date)) <= 3 * 86400000)) {
+      if (ex.id === norm.id || (ex.comp === norm.comp && ex.home === norm.home && ex.away === norm.away && Math.abs(parseLocalMs(ex.date) - parseLocalMs(norm.date)) <= 3 * 86400000)) {
         FM.pastMatches[i].hs = norm.hs;
         FM.pastMatches[i].as = norm.as;
         if (norm.syncedDetail && !ex.syncedDetail) {
@@ -349,7 +359,7 @@
 
     var removedFixture = false;
     DATA.fixtures = DATA.fixtures.filter(function (fx) {
-      var isSame = fx.comp === norm.comp && fx.home === norm.home && fx.away === norm.away && Math.abs(Date.parse(fx.date) - Date.parse(norm.date)) <= 5 * 86400000;
+      var isSame = fx.comp === norm.comp && fx.home === norm.home && fx.away === norm.away && Math.abs(parseLocalMs(fx.date) - parseLocalMs(norm.date)) <= 5 * 86400000;
       if (isSame) removedFixture = true;
       return !isSame;
     });
@@ -411,7 +421,9 @@
   function updateStatusBanner() {
     var el = document.getElementById("live-status-summary");
     if (el) {
+      var nComps = Array.isArray(DATA.competitions) ? DATA.competitions.length : 3;
       el.innerHTML = '<strong>Grounded ' + DATA.asOf + '</strong> &bull; ' +
+        nComps + ' Comps &bull; ' +
         Object.keys(DATA.clubs).length + ' Clubs &bull; ' +
         DATA.fixtures.length + ' Upcoming &bull; ' +
         FM.pastMatches.length + ' Past Matches &bull; ' +
@@ -516,7 +528,7 @@
           var rnd = inferRound(lg.comp, ev, ist.date);
           var leg = inferLeg(lg.comp, rnd, ist.date);
           var completed = Boolean(c.status && c.status.type && c.status.type.completed);
-          var venue = (c.venue && c.venue.fullName) || DATA.clubs[hCode].stadium;
+          var venue = (c.venue && c.venue.fullName) || ((DATA.clubs && DATA.clubs[hCode]) ? DATA.clubs[hCode].stadium : "TBD");
 
           if (completed) {
             var hs = Number(hObj.score || 0), as_ = Number(aObj.score || 0);
@@ -715,7 +727,7 @@
     });
 
     var btnClr = document.getElementById("btn-reset-feed");
-    if (btnClr) btnClr.addEventListener("click", function () { localStorage.removeItem(FEED_KEY); window.location.reload(); });
+    if (btnClr) btnClr.addEventListener("click", function () { try { localStorage.removeItem(FEED_KEY); } catch (e) {} window.location.reload(); });
 
     applyAutoPolling();
     updateStatusBanner();
